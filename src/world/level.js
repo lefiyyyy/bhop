@@ -111,6 +111,7 @@ export class Level {
     this._buildBoosters();
     this._buildCoins();
     this._buildCores();
+    this._buildTargets();
     if (!d.arch) this._buildFailPlane();
     if (!d.arch || !this.archMats.style.roof) this._buildDecor();
     this._buildParticles();
@@ -555,6 +556,37 @@ export class Level {
     });
   }
 
+  // Slashable crystal targets (knife gameplay).
+  _buildTargets() {
+    this.targets = [];
+    const pts = this.data.targets || [];
+    if (!pts.length) return;
+    const crystalGeo = new THREE.OctahedronGeometry(13, 0);
+    crystalGeo.scale(1, 1.7, 1);
+    const coreGeo = new THREE.OctahedronGeometry(6, 0);
+    const ringGeo = new THREE.TorusGeometry(24, 1.4, 6, 40);
+    this.disposables.push(crystalGeo, coreGeo, ringGeo);
+    const sprite = T.particleSprite();
+    const colors = ['#36e2ff', '#ff3df0', '#ffcc33'];
+    pts.forEach((pos, i) => {
+      const color = new THREE.Color(colors[i % colors.length]);
+      const g = new THREE.Group();
+      const shell = new THREE.Mesh(crystalGeo, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.7, metalness: 0.3, roughness: 0.1, flatShading: true, transparent: true, opacity: 0.88 }));
+      const core = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: color.clone().multiplyScalar(3) }));
+      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: color.clone().multiplyScalar(2), transparent: true, opacity: 0.8 }));
+      ring.rotation.x = Math.PI / 2;
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.6 }));
+      halo.scale.setScalar(90);
+      g.add(shell, core, ring, halo);
+      g.position.set(pos[0], pos[1], pos[2]);
+      this.group.add(g);
+      this.disposables.push(shell.material, core.material, ring.material, halo.material);
+      this.targets.push({ pos, g, ring, shell, color, broken: false, i });
+    });
+  }
+
+  resetTargets() { for (const t of this.targets || []) { t.broken = false; t.g.visible = true; } }
+
   setCoreCollected(i, collected) {
     const c = this.cores[i];
     if (!c) return;
@@ -854,6 +886,13 @@ export class Level {
     for (const fn of this.animated) fn(t);
     for (const m of this.curtainMats) m.uniforms.uTime.value = t;
     this.updateCoins(t);
+    for (const tg of this.targets || []) {
+      if (tg.broken) continue;
+      tg.g.rotation.y = t * 1.4 + tg.i;
+      tg.ring.rotation.y = t * 2.2;
+      tg.ring.rotation.x = Math.PI / 2 + Math.sin(t * 1.3 + tg.i) * 0.4;
+      tg.g.position.y = tg.pos[1] + Math.sin(t * 2 + tg.i) * 5;
+    }
     for (const c of this.cores) {
       if (c.collected) continue;
       c.core.rotation.y = t * 1.5; c.core.rotation.x = t * 0.7;

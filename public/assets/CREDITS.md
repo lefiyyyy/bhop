@@ -12,3 +12,13 @@ See tex/credits.json for the file -> asset mapping.
 - "Interface Sounds" by Kenney — https://opengameart.org/content/interface-sounds
 - "Footsteps" — https://opengameart.org/content/footsteps-0
 (converted to mono MP3, trimmed and loudness-normalised)
+
+## Knife sounds — OpenGameArt.org (CC0)
+- "Swishes Sound Pack" — https://opengameart.org/content/swishes-sound-pack
+- "20 Sword Sound Effects (Attacks and Clashes)" by StarNinjas — https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+- "80 CC0 RPG SFX" by rubberduck — https://opengameart.org/content/80-cc0-rpg-sfx
+- "3 Melee Sounds" — https://opengameart.org/content/3-melee-sounds
+- "Metal Impact Sounds" — https://opengameart.org/content/metal-impact-sounds
+
+## Environment map — Poly Haven (CC0)
+- "Studio Small 09" HDRI (1k) — https://polyhaven.com/a/studio_small_09

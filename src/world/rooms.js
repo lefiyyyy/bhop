@@ -31,6 +31,7 @@ export class RoomCourse {
     this.arrows = [];
     this.ladders = [];
     this.coins = [];
+    this.targets = [];
     this.cores = [];
     this.boosters = [];
     this.pads = [];
@@ -220,6 +221,10 @@ export class RoomCourse {
       this.killBelow.push(this.y - LIQ + 4);
     }
     this.arrows.push({ pos: this.w(0, 0.6, E * 0.6), dir: this.dirLocal(0, 1), size: 110 });
+    // slashable crystal targets beside the checkpoint
+    const side = this.stageNo % 2 ? 1 : -1;
+    this.targets.push(this.w(side * (width / 2 - 90), 96, E * 0.55));
+    if (this.stageNo % 2 === 0) this.targets.push(this.w(-side * (width / 2 - 90), 130, E * 0.3));
     // stage number painted on the wall
     this.signs.push({ pos: this.w(-width / 2 + 2, 230, E * 0.5), normal: this.dirLocal(1, 0), text: String(this.stageNo), size: 260, big: true });
     // pit
@@ -341,7 +346,7 @@ export class RoomCourse {
       arch: true,
       blocks: this.blocks, solids: this.solids, decor: this.decor, liquids: this.liquids, lamps: this.lamps,
       signs: this.signs, arrows: this.arrows, ladders: this.ladders, ramps: [],
-      checkpoints: this.checkpoints, coins: this.coins, cores: this.cores, boosters: this.boosters, pads: this.pads,
+      checkpoints: this.checkpoints, coins: this.coins, cores: this.cores, targets: this.targets, boosters: this.boosters, pads: this.pads,
       tips: this.tips, path: this.path, zones: this.zones, spawn: this.spawn,
       failY: bmin[1] - 200, killBelow: this.killBelow, bounds: { min: bmin, max: bmax }, length: len,
     };

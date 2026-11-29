@@ -163,6 +163,14 @@ export class HUD {
     t.classList.add('show');
   }
 
+  trickName(name, streak = 0) {
+    const t = this.el.trick;
+    t.textContent = name + (streak > 2 ? `  ×${streak}` : '');
+    t.classList.remove('show');
+    void t.offsetWidth;
+    t.classList.add('show');
+  }
+
   tip(tip) {
     if (tip === this.currentTip) return;
     this.currentTip = tip;

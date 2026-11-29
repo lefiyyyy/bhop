@@ -18,6 +18,7 @@ import { itemInfo } from '../view/items.js';
 import { setMaxAnisotropy } from '../world/textures.js';
 import { Save } from './save.js';
 import { Economy } from './economy.js';
+import { Store } from './store.js';
 import { SDK } from './sdk.js';
 import { Audio } from '../audio/audio.js';
 import { clamp, damp, todayKey } from './rng.js';
@@ -237,6 +238,7 @@ export class Game {
     this.level.resetCoins();
     this.level.resetFragiles();
     this.level.resetCheckpoints();
+    this.level.resetTargets && this.level.resetTargets();
     this.recorder.reset();
     this.ghost.restart();
     this.run.timer = 'ready';
@@ -314,7 +316,13 @@ export class Game {
     this.shake = Math.max(0, this.shake - dt * 3);
     const sh = this.shake * this.shake;
     this.camera.position.set(ox + (Math.random() - 0.5) * sh * 4, oy + EYE_HEIGHT + this.cameraKick + (Math.random() - 0.5) * sh * 4, oz);
-    this.camera.rotation.set(p.pitch, p.yaw, 0);
+    // strafe roll: lean into air strafes for a sense of carving
+    const sideIn = playing ? this.input.moveAxes().side : 0;
+    const yawRate = (p.yaw - (this._rollYaw ?? p.yaw)) / Math.max(dt, 1e-3);
+    this._rollYaw = p.yaw;
+    const rollTarget = s.viewRoll === false || !playing ? 0 : clamp(-sideIn * 0.025 + (p.onGround ? 0 : clamp(yawRate, -4, 4) * 0.008), -0.06, 0.06);
+    this.roll = damp(this.roll || 0, rollTarget, 6, dt);
+    this.camera.rotation.set(p.pitch, p.yaw, this.roll);
     // FOV: horizontal CS-style fov at 4:3 converted to vertical
     const targetBoost = s.speedFov && (playing || this.state === 'pause') ? clamp((speed - 400) / 90, 0, 14) : 0;
     this.fovBoost = damp(this.fovBoost, targetBoost, 3, dt);
@@ -406,12 +414,68 @@ export class Game {
 
   handleActions() {
     const inp = this.input;
-    if (inp.mouseHit(0)) { this.viewmodel.slash(false); Audio.swish(false); }
-    if (inp.mouseHit(2)) { this.viewmodel.slash(true); Audio.swish(true); }
-    if (inp.hit('KeyF')) this.viewmodel.inspect();
+    if (inp.mouseHit(0)) {
+      const r = this.viewmodel.slash(false);
+      Audio.slashSound(r.step);
+      this.knifeHit(r.step === 2 ? 84 : 74, r.step === 2);
+    }
+    if (inp.mouseHit(2)) {
+      this.viewmodel.slash(true);
+      Audio.stabSound();
+      this.knifeHit(92, true);
+    }
+    if (inp.hit('KeyQ') || inp.mouseHit(1)) {
+      const name = this.viewmodel.spin();
+      Audio.trick(1);
+      this.ui.hud.trickName(name);
+      this.run.tricks++;
+      Economy.track('trick');
+    }
+    if (inp.hit('KeyF')) { this.viewmodel.inspect(); Audio.drawSound(); }
     if (inp.hit('KeyR')) { this.restartRun(); Audio.respawn(); }
     if (inp.hit('KeyC') && this.run.cp > 0) this.respawn('manual');
     if (inp.hit('KeyP') || inp.hit('Tab') || (inp.fallback && inp.hit('Escape'))) this.ui.pause();
+  }
+
+  // Knife reach check: crystal targets first, then world surfaces (sparks).
+  knifeHit(range, heavy) {
+    const p = this.player;
+    const eye = [p.origin[0], p.origin[1] + EYE_HEIGHT, p.origin[2]];
+    const cp = Math.cos(p.pitch);
+    const dir = [-Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp];
+    // targets: generous cone so it feels good
+    for (const tg of (this.level && this.level.targets) || []) {
+      if (tg.broken) continue;
+      const v = [tg.g.position.x - eye[0], tg.g.position.y - eye[1], tg.g.position.z - eye[2]];
+      const d = Math.hypot(v[0], v[1], v[2]);
+      if (d > range + 30) continue;
+      const cos = (v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2]) / d;
+      if (cos > 0.82) {
+        tg.broken = true;
+        tg.g.visible = false;
+        const q = tg.g.position;
+        this.effects.burst(q.x, q.y, q.z, '#' + tg.color.getHexString(), 70, 420, 13, 1.1, 260);
+        this.effects.burst(q.x, q.y, q.z, '#ffffff', 25, 250, 8, 0.6, 100);
+        Audio.shatter();
+        this.viewmodel.hitStop(0.09);
+        this.shake = Math.max(this.shake, 0.35);
+        this.run.coins += 3;
+        this.ui.hud.coin(this.run.coins);
+        this.ui.hud.centerMsg('CRYSTAL SHATTERED  +3', '#' + tg.color.getHexString());
+        return;
+      }
+    }
+    // world surfaces
+    const end = [eye[0] + dir[0] * range, eye[1] + dir[1] * range, eye[2] + dir[2] * range];
+    const tr = this.level.world.trace(eye, end, [-2, -2, -2], [2, 2, 2]);
+    if (tr.fraction < 1 && !tr.startsolid) {
+      const h = tr.endpos;
+      this.effects.burst(h[0], h[1], h[2], '#ffd27a', heavy ? 34 : 22, 260, 6, 0.45, 600);
+      this.effects.burst(h[0], h[1], h[2], '#ffffff', 8, 120, 10, 0.25, 0);
+      Audio.knifeHit(heavy);
+      this.viewmodel.hitStop(heavy ? 0.08 : 0.05);
+      this.shake = Math.max(this.shake, heavy ? 0.3 : 0.18);
+    }
   }
 
   // ---------------------------------------------------------------- physics tick
@@ -465,6 +529,18 @@ export class Game {
       run.maxSpeed = Math.max(run.maxSpeed, speed);
       run.speedSum += speed; run.speedSamples++;
       this.recorder.push(DT, p.origin, p.yaw);
+    }
+    // speed milestones
+    const MS = [400, 600, 800, 1000, 1500, 2000, 3000];
+    const lvl = MS.filter(m => speed >= m).length;
+    if (lvl > (run.milestone || 0)) {
+      run.milestone = lvl;
+      if (lvl >= 2) {
+        const col = ['#7dffb0', '#36e2ff', '#9b7bff', '#ff5ad8', '#ff9a2a', '#ffe14a', '#ffffff'][lvl - 1];
+        this.ui.hud.centerMsg(`${MS[lvl - 1]} U/S`, col);
+        Audio.milestone(lvl);
+        this.fovBoost += 3;
+      }
     }
     const st = Save.data.stats;
     if (speed > st.maxSpeed) {
@@ -522,11 +598,12 @@ export class Game {
     // knife tricks while hopping
     if (run.streak >= 2 && speed > 290 && !this.viewmodel.isBusy()) {
       const lvl = speed < 480 ? 0 : speed < 760 ? 1 : 2;
-      if (this.viewmodel.trick(lvl)) {
+      const nm = this.viewmodel.trick(lvl);
+      if (nm) {
         Audio.trick(lvl);
         run.tricks++;
         Economy.track('trick');
-        this.ui.hud.trick(lvl, run.streak);
+        this.ui.hud.trickName(nm, run.streak);
       }
     }
     this.effects.ring(p.origin[0], p.origin[1], p.origin[2], this.theme ? this.theme.accent : '#ffffff', 10, 90, 8, 0.35);
@@ -732,6 +809,18 @@ export class Game {
       xp += result.medal * 60;
     }
     Economy.track('finish');
+    // chest drop: better medals and harder courses give better chests
+    {
+      const tier = d.def && d.def.tier;
+      const order = ['bronze', 'silver', 'gold', 'diamond'];
+      let ci = mode.type === 'tutorial' ? 1 : mode.type === 'daily' ? 2 : tier === 'surf' ? 2 : Math.max(0, (tier || 1) - 1);
+      if (result.medal >= 3) ci++;
+      if (result.medal >= 4) ci++;
+      ci = Math.min(3, ci);
+      const slot = Store.earnChest(order[ci]);
+      result.chest = slot >= 0 ? order[ci] : null;
+      result.chestFull = slot < 0;
+    }
     result.rewards = { coins, xp };
     Economy.addCoins(coins, 'finish');
     const lv = Economy.addXP(xp);
@@ -761,13 +850,18 @@ export class Game {
     e.runs++;
     Economy.track('endless_dist', meters);
     const coins = run.coins * 2 + Math.floor(meters / 8);
+    let chest = null;
+    if (meters >= 100) {
+      const type = meters >= 1500 ? 'diamond' : meters >= 800 ? 'gold' : meters >= 350 ? 'silver' : 'bronze';
+      if (Store.earnChest(type) >= 0) chest = type;
+    }
     const xp = 50 + Math.floor(meters * 0.6) + run.jumps;
     Economy.addCoins(coins, 'endless');
     const lv = Economy.addXP(xp);
     if (newBest && prevBest > 100) SDK.happytime();
     Economy.checkAchievements();
     Save.save(true);
-    this.ui.showEndlessOver({ meters, best: e.best, newBest, coins: run.coins, rewards: { coins, xp }, jumps: run.jumps, maxSpeed: run.maxSpeed, levelUps: lv, canContinue: !run.continued });
+    this.ui.showEndlessOver({ chest, meters, best: e.best, newBest, coins: run.coins, rewards: { coins, xp }, jumps: run.jumps, maxSpeed: run.maxSpeed, levelUps: lv, canContinue: !run.continued });
   }
 
   continueEndless() {

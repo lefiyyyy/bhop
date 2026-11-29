@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS = {
   showKeys: true,
   showSpeedLines: true,
   speedFov: true,
+  viewRoll: true,
   viewBob: true,
   crosshair: 'cross',      // cross | dot | circle | none
   crosshairColor: '#7CFFB2',

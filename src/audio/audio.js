@@ -74,7 +74,8 @@ class AudioEngine {
   // until a sample is decoded or when loading fails.
   loadSamples() {
     this.samples = {};
-    const names = ['step1', 'step2', 'step3', 'step4', 'step5', 'step6', 'land', 'land_heavy', 'pad', 'boost', 'checkpoint', 'finish', 'respawn', 'coin', 'core', 'ui_click', 'ui_hover', 'ui_back', 'error', 'purchase', 'reel', 'reveal', 'levelup', 'crumble'];
+    const names = ['step1', 'step2', 'step3', 'step4', 'step5', 'step6', 'land', 'land_heavy', 'pad', 'boost', 'checkpoint', 'finish', 'respawn', 'coin', 'core', 'ui_click', 'ui_hover', 'ui_back', 'error', 'purchase', 'reel', 'reveal', 'levelup', 'crumble',
+      'swish1', 'swish2', 'swish3', 'swish4', 'swish5', 'swish6', 'slash1', 'slash2', 'slash3', 'hit1', 'hit2', 'hit3', 'stab', 'draw', 'trick', 'gem', 'coins', 'heavy', 'clink1', 'clink2', 'clink3'];
     for (const n of names) {
       fetch(`assets/sfx/${n}.mp3`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
         .then(b => this.ctx.decodeAudioData(b))
@@ -316,12 +317,50 @@ class AudioEngine {
 
   swish(heavy = false) {
     if (!this.ctx) return;
+    if (this.sample(heavy ? 'heavy' : 'swish' + (1 + Math.floor(Math.random() * 6)), heavy ? 0.7 : 0.55, 0.9 + Math.random() * 0.25)) return;
     const t = this.now;
     this._noise(t, heavy ? 0.22 : 0.15, heavy ? 0.3 : 0.22, 'bandpass', heavy ? 900 : 1400, 2.2, null, { to: heavy ? 3500 : 5000, attack: 0.03 });
   }
 
+  // knife hits a surface: metal clash + low thump
+  knifeHit(heavy = false) {
+    if (!this.ctx) return;
+    this.sample('hit' + (1 + Math.floor(Math.random() * 3)), heavy ? 0.8 : 0.6, 0.95 + Math.random() * 0.15);
+    this._osc('sine', heavy ? 90 : 130, this.now, 0.1, heavy ? 0.3 : 0.18, null, { to: 50 });
+  }
+
+  slashSound(step = 0) {
+    if (!this.ctx) return;
+    if (!this.sample('slash' + (1 + (step % 3)), 0.5, 1 + step * 0.06)) this.swish(false);
+  }
+
+  stabSound() {
+    if (!this.ctx) return;
+    if (!this.sample('stab', 0.7, 1.05)) this.swish(true);
+  }
+
+  drawSound() { if (this.ctx) this.sample('draw', 0.45, 1.1); }
+  clink() { if (this.ctx) this.sample('clink' + (1 + Math.floor(Math.random() * 3)), 0.35, 1.2 + Math.random() * 0.3); }
+  gem(pitch = 1) { if (this.ctx && !this.sample('gem', 0.7, pitch)) this.coin(pitch); }
+  coinsBurst() { if (this.ctx && !this.sample('coins', 0.7)) this.coin(1.2); }
+
+  shatter() {
+    if (!this.ctx) return;
+    this.sample('gem', 0.8, 0.8);
+    this._noise(this.now, 0.25, 0.25, 'highpass', 3000, 0.8, null, { to: 9000 });
+    [1568, 2093, 2637].forEach((f, i) => this._osc('triangle', f, this.now + i * 0.04, 0.25, 0.04, null, { reverb: true }));
+  }
+
+  milestone(level = 0) {
+    if (!this.ctx) return;
+    const t = this.now;
+    [523, 784, 1047].forEach((f, i) => this._osc('square', f * (1 + level * 0.12), t + i * 0.05, 0.16, 0.05, null, { reverb: true }));
+    this._noise(t, 0.4, 0.12, 'bandpass', 1500, 1, null, { to: 6000 });
+  }
+
   trick(intensity = 1) {
     if (!this.ctx) return;
+    if (this.sample('trick', 0.35, 1.2 + Math.random() * 0.2)) { setTimeout(() => this.clink(), 420 + intensity * 120); return; }
     const t = this.now;
     for (let i = 0; i < 2 + Math.floor(intensity * 2); i++) {
       this._noise(t + i * 0.07, 0.08, 0.08, 'bandpass', 2400 + i * 400, 3, null, { attack: 0.02 });

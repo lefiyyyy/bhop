@@ -12,10 +12,13 @@ export class TouchControls {
       <div class="zone-look"></div>
       <div class="stick"><i></i></div>
       <button class="tbtn jump">JUMP</button>
-      <button class="tbtn small b-pause" style="right:16px;top:16px">${ICON.pause}</button>
-      <button class="tbtn small b-insp" style="right:calc(6% + 118px);bottom:calc(14% + 8px)">${ICON.eye}</button>
-      <button class="tbtn small b-cp" style="right:calc(6% + 28px);bottom:calc(14% + 116px)">${ICON.flag}</button>
-      <button class="tbtn small b-restart" style="right:80px;top:16px">${ICON.refresh}</button>`;
+      <button class="tbtn act slash">SLASH</button>
+      <button class="tbtn act stab">STAB</button>
+      <button class="tbtn act spin">SPIN</button>
+      <button class="tbtn small b-pause">${ICON.pause}</button>
+      <button class="tbtn small b-restart">${ICON.refresh}</button>
+      <button class="tbtn small b-cp">${ICON.flag}</button>
+      <button class="tbtn small b-insp">${ICON.eye}</button>`;
     this.stick = root.querySelector('.stick');
     this.knob = root.querySelector('.stick i');
     this.moveId = null;
@@ -95,13 +98,21 @@ export class TouchControls {
     jump.addEventListener('pointerup', endJump);
     jump.addEventListener('pointercancel', endJump);
 
+    const tap = (sel, fn) => root.querySelector(sel).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
+    tap('.slash', () => input.mousePressed.add(0));
+    tap('.stab', () => input.mousePressed.add(2));
+    tap('.spin', () => input.pressed.add('KeyQ'));
     root.querySelector('.b-pause').addEventListener('click', () => ui.pause());
     root.querySelector('.b-insp').addEventListener('click', () => { input.pressed.add('KeyF'); });
     root.querySelector('.b-cp').addEventListener('click', () => { input.pressed.add('KeyC'); });
     root.querySelector('.b-restart').addEventListener('click', () => { input.pressed.add('KeyR'); });
   }
 
-  show(v) { this.root.classList.toggle('hidden', !v); if (!v) this.reset(); }
+  show(v) {
+    this.root.classList.toggle('hidden', !v);
+    document.body.classList.toggle('touch-mode', !!v);
+    if (!v) this.reset();
+  }
 
   reset() {
     const t = this.input.touch;

@@ -14,6 +14,9 @@ import { mapThumb } from './thumbs.js';
 import { HUD } from './hud.js';
 import { TouchControls } from './touch.js';
 import { CONFIG } from '../config.js';
+import { installStoreUI, chestSVG } from './store-ui.js';
+import { CHEST_TYPES } from '../core/store.js';
+import { Store } from '../core/store.js';
 
 const MEDAL_NAMES = ['NO MEDAL', 'BRONZE', 'SILVER', 'GOLD', 'APEX'];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -84,7 +87,7 @@ export class UI {
     } else if (type === 'mission_complete') {
       this.toast(`Mission complete: ${esc(p.text)} — claim it in Missions`, 'good', ICON.check);
     }
-    if (this.screen === 'menu' || this.screen === 'loadout' || this.screen === 'crates' || this.screen === 'missions' || this.screen === 'maps') this.refreshTopbar();
+    if (['menu', 'loadout', 'crates', 'missions', 'maps', 'shop', 'pass'].includes(this.screen)) this.refreshTopbar();
   }
 
   topbar(back = null, title = '', hideLogo = false) {
@@ -304,6 +307,8 @@ export class UI {
     this.root.innerHTML = '';
     this.screen = 'loading';
     this.game.showViewmodelInMenu = false;
+    this.game.viewmodel.setShowcase(false);
+    document.body.classList.add('in-game');
     this.restoreEquip();
     this.game.startMode(mode);
   }
@@ -485,6 +490,8 @@ export class UI {
             <div class="reward"><span class="coin-ico"></span>+<b class="cnt" data-to="${r.rewards.coins}">0</b></div>
             <div class="reward xp">${ICON.star.replace('<svg', '<svg width="20" height="20" style="color:var(--accent)"')}+<b class="cnt" data-to="${r.rewards.xp}">0</b> XP</div>
             ${r.dailyBonus ? '<div class="reward">DAILY BONUS INCLUDED</div>' : ''}
+            ${r.chest ? `<div class="reward chest-reward" style="--cc:${CHEST_TYPES[r.chest].color}"><span class="mini-chest">${chestSVG(r.chest)}</span>+1 ${CHEST_TYPES[r.chest].name.toUpperCase()}</div>` : ''}
+            ${r.chestFull ? '<div class="reward" style="border-color:var(--bad)">CHEST SLOTS FULL · OPEN CHESTS IN THE MENU</div>' : ''}
           </div>
           <div class="actions">
             ${isTut ? `<button class="btn primary big b-cont">${ICON.next} CONTINUE</button>` : ''}
@@ -537,6 +544,7 @@ export class UI {
           <div class="rewards">
             <div class="reward"><span class="coin-ico"></span>+<b class="cnt" data-to="${r.rewards.coins}">0</b></div>
             <div class="reward xp">+<b class="cnt" data-to="${r.rewards.xp}">0</b> XP</div>
+            ${r.chest ? `<div class="reward chest-reward" style="--cc:${CHEST_TYPES[r.chest].color}"><span class="mini-chest">${chestSVG(r.chest)}</span>+1 ${CHEST_TYPES[r.chest].name.toUpperCase()}</div>` : ''}
           </div>
           <div class="actions">
             ${r.canContinue ? `<button class="btn gold b-continue" ${canAfford ? '' : 'disabled'}>${ICON.bolt} CONTINUE · 150 <span class="coin-ico"></span></button>` : ''}
@@ -585,6 +593,8 @@ export class UI {
 
   showLoadout() {
     this.screen = 'loadout';
+    this.navActive = 'loadout';
+    this.game.viewmodel.setShowcase(false);
     this.game.showViewmodelInMenu = true;
     const d = Save.data;
     const slot = this.invTab;
@@ -600,7 +610,7 @@ export class UI {
     this.html(`
       <div class="screen">
         <div class="backdrop"></div>
-        ${this.topbar('menu', 'LOADOUT')}
+        ${this.topbar()}
         <div class="page">
           <div class="loadout">
             <div class="panel inv-panel">
@@ -695,8 +705,8 @@ export class UI {
     this.on('.b-open', 'click', (e) => this.openCrate(e.currentTarget.dataset.crate));
   }
 
-  openCrate(id) {
-    const res = Economy.openCrate(id);
+  openCrate(id, method = 'credits') {
+    const res = (method === 'token' || method === 'keys') ? Store.openCrateWith(id, method) : Economy.openCrate(id);
     if (!res) { Audio.error(); this.toast('Not enough credits', 'info'); return; }
     this.screen = 'opening';
     const crate = res.crate;
@@ -770,6 +780,7 @@ export class UI {
   // ------------------------------------------------------------ missions
   showMissions() {
     this.screen = 'missions';
+    this.navActive = 'missions';
     this.game.showViewmodelInMenu = false;
     const d = Save.data;
     const m = Economy.ensureMissions();
@@ -796,7 +807,7 @@ export class UI {
     this.html(`
       <div class="screen">
         <div class="backdrop full"></div>
-        ${this.topbar('menu', 'MISSIONS')}
+        ${this.topbar()}
         <div class="page">
           <div class="cols">
             <div class="panel col scroll">
@@ -975,3 +986,5 @@ export class UI {
     Save.save();
   }
 }
+
+installStoreUI(UI);

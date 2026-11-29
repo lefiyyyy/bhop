@@ -11,6 +11,7 @@ import { SDK } from './core/sdk.js';
 import { Save } from './core/save.js';
 import { Input } from './core/input.js';
 import { Economy } from './core/economy.js';
+import { Store } from './core/store.js';
 import { Audio } from './audio/audio.js';
 import { UI } from './ui/ui.js';
 import { Game } from './core/game.js';
@@ -39,6 +40,7 @@ async function boot() {
   SDK.loadingStart();
   progress(0.2, 'Loading profile');
   Save.load();
+  Store.ensure();
   const streak = Economy.checkLoginStreak();
   Economy.ensureMissions();
   await nextFrame();

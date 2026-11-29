@@ -404,6 +404,47 @@ export function skinSwatchURL(skinId) {
   try { return t.canvas.toDataURL('image/jpeg', 0.7); } catch (e) { return ''; }
 }
 
+// ---- animated finish shaders (injected into the standard PBR material) ----
+const FX_NOISE = `
+float fxHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float fxNoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
+  return mix(mix(fxHash(i), fxHash(i+vec2(1,0)), u.x), mix(fxHash(i+vec2(0,1)), fxHash(i+vec2(1,1)), u.x), u.y); }
+float fxFbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ s += fxNoise(p)*a; p *= 2.1; a *= 0.5; } return s; }
+`;
+const FX_BODY = {
+  flow: 'float f = sin(fxUv.y*14.0 - uFxTime*4.0 + sin(fxUv.x*7.0 + uFxTime)*1.2); f = smoothstep(0.55, 1.0, f); totalEmissiveRadiance += mix(uFxA, uFxB, fxUv.y) * f * 2.6 + uFxA * fr * 0.9;',
+  scan: 'float d = abs(fract(fxUv.y*0.8 - uFxTime*0.5) - 0.5); float b = smoothstep(0.05, 0.0, d); totalEmissiveRadiance += mix(uFxA, uFxB, b) * (b * 4.0 + fr * 0.8);',
+  pulse: 'float p = 0.5 + 0.5*sin(uFxTime*4.0 + fxUv.y*6.0); totalEmissiveRadiance += mix(uFxA, uFxB, p) * (fr * 2.2 * p + p * 0.5);',
+  sparkle: 'vec2 g = floor(fxUv*70.0); float h = fxHash(g); float tw = step(0.965, h) * pow(0.5 + 0.5*sin(uFxTime*5.0 + h*60.0), 10.0); totalEmissiveRadiance += uFxB * tw * 9.0 + uFxA * fr * 1.1;',
+  fire: 'float n = fxFbm(fxUv*vec2(5.0, 9.0) - vec2(0.0, uFxTime*1.8)); float f = smoothstep(0.42, 0.85, n * (1.25 - fxUv.y*0.4)); totalEmissiveRadiance += mix(uFxA, uFxB, f*f) * f * 3.4 + uFxA * fr * 0.6;',
+  rainbow: 'vec3 hc = 0.5 + 0.5*cos(6.2831*(fxUv.y*1.6 + uFxTime*0.35 + vec3(0.0, 0.33, 0.67))); totalEmissiveRadiance += hc * (0.45 + fr * 1.8);',
+  electric: 'float a = abs(sin(fxUv.y*38.0 + sin(fxUv.x*25.0 + uFxTime*22.0)*2.2)); float gate = step(0.45, fxHash(vec2(floor(uFxTime*14.0), 3.0))); float bolt = smoothstep(0.09, 0.0, a) * gate; totalEmissiveRadiance += uFxA * bolt * 6.0 + uFxB * fr * 1.2;',
+  glitch: 'float row = floor(fxUv.y*34.0); float r = fxHash(vec2(row, floor(uFxTime*11.0))); float on = step(0.82, r); totalEmissiveRadiance += mix(uFxA, uFxB, step(0.5, fract(r*7.0))) * on * 3.0 + uFxA * fr * 0.5;',
+  void: 'vec2 c = fxUv - 0.5; float sw = sin(atan(c.y, c.x)*5.0 + uFxTime*2.5 + length(c)*24.0); totalEmissiveRadiance += uFxA * pow(fr, 1.4) * 3.2 + uFxB * smoothstep(0.75, 1.0, sw) * 1.8;',
+};
+
+const fxTime = { value: 0 };
+
+function applyFx(mat, type, a, b) {
+  if (!FX_BODY[type]) return;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uFxTime = fxTime;
+    shader.uniforms.uFxA = { value: new THREE.Color(a || '#ffffff') };
+    shader.uniforms.uFxB = { value: new THREE.Color(b || '#ffffff') };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFxTime; uniform vec3 uFxA; uniform vec3 uFxB;\n' + FX_NOISE)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        #ifdef USE_MAP
+          vec2 fxUv = vMapUv;
+        #else
+          vec2 fxUv = vec2(0.5);
+        #endif
+        float fr = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.0);
+        ${FX_BODY[type]}`);
+  };
+  mat.customProgramCacheKey = () => `fx-${type}-${a}-${b}`;
+}
+
 // Build the materials for one skinned weapon. Returns { blade, handle, accent, update(t) }
 export function makeSkinMaterials(skinId, part = 'knife') {
   const s = SKINS[skinId] || SKINS.factory;
@@ -437,10 +478,12 @@ export function makeSkinMaterials(skinId, part = 'knife') {
     if (s.glow && tex.emissive) { handle.emissiveMap = tex.emissive; handle.emissive = new THREE.Color(0xffffff); handle.emissiveIntensity = s.glow * 0.6; }
   }
   const accent = new THREE.MeshStandardMaterial({ color: new THREE.Color(s.c[0]).lerp(new THREE.Color('#d0d4d8'), 0.5), metalness: 1, roughness: 0.25 });
-  const glowColor = new THREE.Color(s.c[1] || '#ffffff');
+  if (s.fx && part === 'knife') applyFx(blade, s.fx, s.fxA, s.fxB);
+  const glowColor = new THREE.Color(s.fxA || s.c[1] || '#ffffff');
   const anim = s.anim;
   const baseGlow = s.glow ?? 1;
   const update = (t) => {
+    fxTime.value = t;
     if (!anim) return;
     switch (anim) {
       case 'scroll':

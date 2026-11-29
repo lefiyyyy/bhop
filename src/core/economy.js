@@ -95,6 +95,8 @@ class EconomyManager {
   addXP(n) {
     const d = this.d;
     d.xp += Math.round(n);
+    if (!d.pass) d.pass = { xp: 0, claimed: {} };
+    d.pass.xp += Math.round(n);
     let leveled = [];
     while (d.xp >= xpForLevel(d.level)) {
       d.xp -= xpForLevel(d.level);
