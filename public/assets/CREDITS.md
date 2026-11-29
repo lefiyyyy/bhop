@@ -22,3 +22,9 @@ See tex/credits.json for the file -> asset mapping.
 
 ## Environment map — Poly Haven (CC0)
 - "Studio Small 09" HDRI (1k, converted to a 1024x512 JPG panorama) — https://polyhaven.com/a/studio_small_09
+
+## Music — OpenGameArt.org (CC0)
+- "A Flawless Getaway", "Brute Force", "Net Infiltration", "Signal Pursuit" by vitalezzz — https://opengameart.org/users/vitalezzz
+- "The Rush" by tebruno99 — https://opengameart.org/content/the-rush
+- "Winning the Race", "Night Prowler" by section31 — https://opengameart.org/users/section31
+(loudness-normalised to -15 LUFS, 96 kbps MP3, streamed on demand)

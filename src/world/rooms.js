@@ -4,7 +4,9 @@
 // Stage contents are authored with deterministic pattern helpers.
 
 import { RNG } from '../core/rng.js';
+import { MOVE } from '../physics/movement.js';
 
+const DIST = 1.12;        // hop distance scale (movement is faster than the authored baseline)
 const T = 32;            // wall thickness
 const PIT = 176;         // pit depth below room floor
 const LIQ = 116;         // liquid surface below room floor
@@ -204,10 +206,22 @@ export class RoomCourse {
   // A stage: entry platform (checkpoint), pit with authored blocks, exit platform.
   stage(opts, fn) {
     const { W = 640, roof = false, H = roof ? 400 : 448, E = 320, X = 288, liquid = null } = opts;
+    // winding: extra corner every other room, always against the previous turn
+    if (this.def.autoTurn !== false && this.def.id !== 'tutorial' && this.stageNo >= 1 && this.stageNo % 2 === 1 && !this.turnedSinceStage) {
+      this.turn(this.lastTurnDir === 'left' ? 'right' : 'left');
+    }
+    this.turnedSinceStage = false;
     this.stageNo++;
     const stage = new StagePen(this, E);
     // pre-pass: let the pattern author blocks in local space
     fn(stage);
+    // flow: past the warm-up room every stage also climbs or dives
+    if (this.def.flow !== false && this.def.id !== 'tutorial' && this.stageNo > 1 && stage.tail !== 0) {
+      const k = this.stageNo % 3;
+      if (k === 2) stage.pad({ D: 205, size: 152, rise: 150, landD: 245, land: 200 });
+      else if (k === 0 && stage.y >= 3 * 46) stage.drop(3, { D: 210, size: 132, fall: 46, amp: 55 });
+      else stage.stairs(3, { D: 200, size: 132, rise: 30, amp: 50 });
+    }
     const L = stage.z + (stage.tail ? Math.max(120, stage.tail - 70) : 0) + X;
     const width = Math.max(W, stage.maxX * 2 + 160);
     const exitTop = stage.y;
@@ -303,6 +317,8 @@ export class RoomCourse {
 
   // 90° corner room; acts as a rest area between stages.
   turn(dir = 'left', { S = 896, roof = false } = {}) {
+    this.lastTurnDir = dir;
+    this.turnedSinceStage = true;
     const side = dir === 'left' ? -1 : 1;
     this.walls(S, S, { exit: 'side', sideDoor: side, roof });
     const p = this.platform(-S / 2, 0, S / 2, S, 0, 'floor');
@@ -370,6 +386,8 @@ export class StagePen {
 
   // place a block whose centre is D away from the previous one
   place(x, D, size, opts = {}) {
+    D *= DIST; // faster movement, longer hops
+    if (this.afterRail) { size = Math.max(size, 150); this.afterRail = false; } // fair landing coming off a beam at speed
     // keep direction changes humane: at most ~37° off the room axis per hop
     const maxLat = D * 0.6;
     if (!this.first && Math.abs(x - this.x) > maxLat) x = this.x + Math.sign(x - this.x) * maxLat;
@@ -444,10 +462,12 @@ export class StagePen {
 
   // long narrow beam to land on and keep hopping along
   rail(len = 448, { D = 200, width = 44, x = 0 } = {}) {
+    width = Math.max(width, 64); // faster movement needs a fairer beam
     const it = this.place(x, D + len / 2 - 70, width, { sx: width, sz: len });
     this.z += len / 2 - 70;
     it.z = this.z - (len / 2 - 70);
     this.tail = 220;
+    this.afterRail = true;
     return this;
   }
 
@@ -459,9 +479,12 @@ export class StagePen {
   boost({ power = 650, D = 190, size = 144, land = 208, gapD = 400, x = 0 } = {}) {
     // the launch speed is derived from the gap so the hop lands on the target block
     const g = this.c.def.gravity || 1;
-    power = Math.round(gapD / (2 * 301.993 / (800 * g)) * 1.02);
-    this.place(x, D, size, { booster: power, mat: 'special' });
-    this.place(x, gapD, land);
+    power = Math.round(gapD * DIST / (2 * MOVE.jumpImpulse / (MOVE.gravity * g)) * 1.02);
+    // chained boosters: coming off a boost landing you are fast, so the next pad sits further out
+    const chained = this.items.length && this.items[this.items.length - 1] === this.boostLand;
+    this.place(x, chained ? Math.max(D, this.boostGap * 0.95) : D, size, { booster: power, mat: 'special' });
+    this.boostLand = this.place(x, gapD, land);
+    this.boostGap = gapD;
     this.tail = 240;
     return this;
   }

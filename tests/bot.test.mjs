@@ -1,7 +1,7 @@
 // Autopilot that plays every bhop course with the real movement code to prove
 // the courses are completable. node tests/bot.test.mjs [mapId]
 import { CollisionWorld, boxBrush, rampBrushFromPoints } from '../src/physics/collision.js';
-import { Movement, Player } from '../src/physics/movement.js';
+import { Movement, Player, MOVE } from '../src/physics/movement.js';
 import { MAPS, SURF_MAPS, TUTORIAL, buildCourse, dailyDef } from '../src/world/maps.js';
 
 const DT = 0.01;
@@ -54,7 +54,7 @@ function runMap(def, maxSeconds = 300) {
       p.yaw = want; forward = 1;
     } else {
       // time until we come down to the target platform's top
-      const g = 800 * p.gravityScale;
+      const g = MOVE.gravity * p.gravityScale;
       const vy = p.velocity[1];
       const dh = p.origin[1] - tgt[1];
       const disc = vy * vy + 2 * g * dh;
@@ -83,11 +83,11 @@ function runMap(def, maxSeconds = 300) {
     let jump = !ladder;
     if (p.onGround && p.groundBrush && p.groundBrush.isPlatform) {
       const nt = d.path[Math.min(target, d.path.length - 1)];
-      const air = 2 * 301.993 / (800 * p.gravityScale);
+      const air = 2 * MOVE.jumpImpulse / (MOVE.gravity * p.gravityScale);
       const need = Math.hypot(nt[0] - p.origin[0], nt[2] - p.origin[2]) / air + 30;
       const dist = Math.hypot(nt[0] - p.origin[0], nt[2] - p.origin[2]);
       if (sp > need * 1.15 && sp > 300) { jump = false; forward = 0; }
-      else if (dist > Math.max(sp, 250) * air * 0.9 + 30) { jump = false; } // run up to the edge first
+      else if (dist > Math.max(sp, MOVE.maxSpeed) * air * 0.9 + 30) { jump = false; } // run up to the edge first
     }
     mv.tick(p, { forward, side, jump, autoHop: true, ladder }, DT);
     if (process.env.TRACE && tick < +process.env.TRACE && tick >= +(process.env.FROM||0) && tick % (+process.env.EVERY||5) === 0) console.log(tick, p.velocity.map(Math.round).join('/'), p.origin.map(Math.round).join(','), 'v', Math.round(sp), 'g', p.onGround, 'tgt', target, tgt.map(Math.round).join(','), 'f', forward, 's', side, 'yaw', p.yaw.toFixed(2));
@@ -130,7 +130,7 @@ function runMap(def, maxSeconds = 300) {
     const killY = Math.max(d.failY + 8, d.killBelow[sec] ?? -Infinity);
     if (p.origin[1] < killY) {
       if (process.env.TRACE) console.log('FAIL at tick', tick, 'target', target);
-      fails++;
+      fails++; if (process.env.BOTDBG) console.log("fail at", p.origin.map(Math.round), "target", target, "pt", d.path[target] && d.path[target].map(Math.round), "kill", killY);
       p.reset(cpSpawn.pos, cpSpawn.yaw);
       target = cpPathIdx + 1;
       for (const f of fragile) { f.br.active = true; f.t = -1; }

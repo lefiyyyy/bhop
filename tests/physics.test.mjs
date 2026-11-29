@@ -1,6 +1,6 @@
 // Headless sanity tests for the movement code: node tests/physics.test.mjs
 import { CollisionWorld, boxBrush, prismBrush, brushPolygons } from '../src/physics/collision.js';
-import { Movement, Player } from '../src/physics/movement.js';
+import { Movement, Player, MOVE } from '../src/physics/movement.js';
 
 let failures = 0;
 function check(name, cond, info = '') {
@@ -22,7 +22,7 @@ const DT = 1 / 100;
 
   for (let i = 0; i < 100; i++) m.tick(p, { forward: 1, side: 0, jump: false }, DT);
   const s = p.horizontalSpeed();
-  check('ground speed reaches ~250', s > 245 && s <= 250.01, `speed=${s.toFixed(2)}`);
+  check('ground speed reaches maxSpeed', s > MOVE.maxSpeed - 5 && s <= MOVE.maxSpeed + 0.01, `speed=${s.toFixed(2)}`);
 
   // jump height
   let maxY = 0, airT = 0;
@@ -32,7 +32,8 @@ const DT = 1 / 100;
     maxY = Math.max(maxY, p.origin[1]);
     airT++;
   }
-  check('jump height ~57', maxY > 54 && maxY < 59, `h=${maxY.toFixed(2)} air ticks=${airT}`);
+  const apex = MOVE.jumpImpulse ** 2 / (2 * MOVE.gravity);
+  check('jump height matches impulse', Math.abs(maxY - apex) < 3, `h=${maxY.toFixed(2)} expected ${apex.toFixed(1)} air ticks=${airT}`);
 }
 
 // 2. Bhop + strafe gains speed

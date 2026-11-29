@@ -62,8 +62,9 @@ class AudioEngine {
     document.addEventListener('keydown', resume);
     document.addEventListener('visibilitychange', () => {
       if (!this.ctx) return;
-      if (document.hidden) this.ctx.suspend().catch(() => {});
-      else this.ctx.resume().catch(() => {});
+      const el = this.music && this.music.el;
+      if (document.hidden) { this.ctx.suspend().catch(() => {}); if (el) el.pause(); }
+      else { this.ctx.resume().catch(() => {}); if (el && !this.music.stopped) { const p = el.play(); if (p && p.catch) p.catch(() => {}); } }
     });
     this._startWind();
     this.loadSamples();
@@ -124,6 +125,7 @@ class AudioEngine {
     this.master.gain.setTargetAtTime(m, t, 0.05);
     this.sfxBus.gain.setTargetAtTime(this.volumes.sfx, t, 0.05);
     this.musicBus.gain.setTargetAtTime(this.volumes.music * 0.55, t, 0.1);
+    if (this.music && this.music.el && !this.music.routed) this.music.el.volume = Math.min(1, m * this.volumes.music * 0.55);
   }
 
   get now() { return this.ctx ? this.ctx.currentTime : 0; }
@@ -187,6 +189,11 @@ class AudioEngine {
   jump() {
     if (!this.ctx) return;
     const t = this.now;
+    // CS-style: a footstep push-off plus a soft cloth whoosh, no arcade blip
+    if (this.sample('step' + (1 + Math.floor(Math.random() * 6)), 0.3, 1.08 + Math.random() * 0.08)) {
+      this._noise(t + 0.01, 0.12, 0.05, 'bandpass', 900, 0.6, null, { to: 2600 });
+      return;
+    }
     this._noise(t, 0.09, 0.16, 'highpass', 1800, 0.7, null, { to: 4000 });
     this._osc('sine', 140, t, 0.08, 0.12, null, { to: 220 });
   }
@@ -448,12 +455,79 @@ class AudioEngine {
     if (!this.ctx) return;
     if (this.music && this.music.track === track) return;
     this.stopMusic();
-    this.music = new MusicPlayer(this, track);
+    // streamed CC0 tracks; the synth sequencer stays as a fallback
+    this.music = new StreamMusic(this, track);
     this.music.start();
   }
 
   stopMusic() {
     if (this.music) { this.music.stop(); this.music = null; }
+  }
+}
+
+// Streams the CC0 soundtrack (assets/music) through the music bus. The menu
+// loops one track; runs rotate through a playlist so retries never restart it.
+const RUN_TRACKS = ['run1', 'run2', 'run3', 'run4', 'run5', 'run6'];
+let runCursor = Math.floor(Math.random() * RUN_TRACKS.length);
+
+class StreamMusic {
+  constructor(engine, track) {
+    this.e = engine;
+    this.track = track;
+    const el = document.createElement('audio');
+    el.preload = 'auto';
+    el.loop = track === 'menu';
+    this.el = el;
+    const ctx = engine.ctx;
+    this.out = ctx.createGain();
+    this.out.gain.value = 0;
+    this.out.connect(engine.musicBus);
+    this.routed = false;
+    try { ctx.createMediaElementSource(el).connect(this.out); this.routed = true; } catch (e) { /* plays unrouted */ }
+    el.addEventListener('ended', () => { if (!this.stopped && !el.loop) this.next(); });
+    el.addEventListener('error', () => this.fallback());
+  }
+
+  file() {
+    if (this.track === 'menu') return 'menu';
+    const f = RUN_TRACKS[runCursor % RUN_TRACKS.length];
+    return f;
+  }
+
+  start() {
+    this.el.src = `assets/music/${this.file()}.mp3`;
+    const p = this.el.play();
+    if (p && p.catch) p.catch(() => {});
+    const t = this.e.ctx.currentTime;
+    this.out.gain.cancelScheduledValues(t);
+    this.out.gain.setValueAtTime(0.0001, t);
+    this.out.gain.linearRampToValueAtTime(0.95, t + 1.4);
+    this.e.applyVolumes();
+  }
+
+  next() {
+    runCursor++;
+    this.el.src = `assets/music/${this.file()}.mp3`;
+    const p = this.el.play();
+    if (p && p.catch) p.catch(() => {});
+  }
+
+  fallback() {
+    if (this.stopped || this.synth) return;
+    this.synth = new MusicPlayer(this.e, this.track);
+    this.synth.start();
+  }
+
+  stop() {
+    this.stopped = true;
+    if (this.track !== 'menu') runCursor++; // next run starts on a fresh track
+    const t = this.e.ctx.currentTime;
+    this.out.gain.cancelScheduledValues(t);
+    this.out.gain.setValueAtTime(this.out.gain.value, t);
+    this.out.gain.linearRampToValueAtTime(0.0001, t + 0.5);
+    const el = this.el;
+    setTimeout(() => { el.pause(); el.removeAttribute('src'); el.load(); try { this.out.disconnect(); } catch (e) { /* noop */ } }, 600);
+    if (this.synth) this.synth.stop();
   }
 }
 

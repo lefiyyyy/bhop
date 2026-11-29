@@ -5,6 +5,7 @@ import '@fontsource/barlow-semi-condensed/latin-700.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
 import '@fontsource/barlow-condensed/latin-800.css';
+import '@fontsource/lilita-one/latin-400.css';
 import './ui/style.css';
 
 import { SDK } from './core/sdk.js';

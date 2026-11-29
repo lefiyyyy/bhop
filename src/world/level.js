@@ -288,6 +288,7 @@ export class Level {
   }
 
   resetFragiles() {
+    if (this.game) this.game.shadowKey = "";
     for (const f of this.fragiles) {
       f.state = 'idle'; f.t = 0;
       f.brush.active = true;
@@ -925,7 +926,7 @@ export class Level {
         f.t += dt;
         f.mesh.position.set(f.home.x + (Math.random() - 0.5) * 3, f.home.y + (Math.random() - 0.5) * 2, f.home.z + (Math.random() - 0.5) * 3);
         if (f.t > 0.42) {
-          f.state = 'falling'; f.t = 0; f.brush.active = false; f.vy = 0;
+          f.state = 'falling'; f.t = 0; f.brush.active = false; this.game.shadowKey = ""; f.vy = 0;
           this.game && this.game.onFragileBreak && this.game.onFragileBreak(f);
         }
       } else if (f.state === 'falling') {

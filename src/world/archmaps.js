@@ -183,7 +183,7 @@ export const ARCH_MAPS = [
     },
   },
   {
-    id: 'b15', name: 'Neon Abyss', style: 'neon', tier: 4, seed: 43,
+    id: 'b15', name: 'Neon Abyss', style: 'neon', tier: 4, autoTurn: false, seed: 43,
     build: (c) => {
       c.start();
       c.stage({ W: 760 }, s => s.line(3, { D: [202, 230], size: 92 }).wave(12, { D: 253, size: 80, amp: 250, period: 5 }).secret({ side: 1 }));

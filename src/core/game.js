@@ -28,6 +28,23 @@ import { CONFIG } from '../config.js';
 const DT = 1 / CONFIG.physicsHz;
 const DEG = Math.PI / 180;
 
+// Rough GPU class from the unmasked renderer string (desktop only).
+function gpuTier() {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2') || c.getContext('webgl');
+    if (!gl) return 'low';
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const r = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    const lose = gl.getExtension('WEBGL_lose_context');
+    if (lose) lose.loseContext();
+    if (/swiftshader|llvmpipe|software|basic render|mali|adreno|powervr/i.test(r)) return 'low';
+    if (/intel.*hd graphics|intel\(r\) hd|gma/i.test(r)) return 'low';
+    if (/intel|iris|uhd|radeon\(tm\) graphics|vega \d|apple gpu/i.test(r)) return 'medium';
+    return 'high';
+  } catch (e) { return 'medium'; }
+}
+
 export class Game {
   constructor(canvas, input, ui) {
     this.canvas = canvas;
@@ -84,12 +101,16 @@ export class Game {
 
   // ---------------------------------------------------------------- renderer
   initRenderer() {
-    const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+    // MSAA on the default framebuffer for the post-free tiers (sharp, no blur)
+    const q0 = this.resolvedQuality();
+    const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: q0 === 'low' || q0 === 'medium', powerPreference: 'high-performance', stencil: false });
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.0;
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    r.shadowMap.autoUpdate = false; // re-rendered only when the shadow area moves
+    this.shadowKey = '';
     this.renderer = r;
     setMaxAnisotropy(Math.min(8, r.capabilities.getMaxAnisotropy()));
   }
@@ -99,7 +120,8 @@ export class Game {
     if (q !== 'auto') return q;
     if (this._autoQuality) return this._autoQuality;
     const dev = SDK.deviceType();
-    this._autoQuality = dev === 'desktop' ? 'high' : 'low';
+    const tier = gpuTier();
+    this._autoQuality = dev !== 'desktop' ? 'low' : tier;
     return this._autoQuality;
   }
 
@@ -107,10 +129,13 @@ export class Game {
     const q = this.resolvedQuality();
     this.quality = q;
     const dpr = window.devicePixelRatio || 1;
-    const pr = { low: Math.min(dpr, 1) * 0.85, medium: Math.min(dpr, 1.25), high: Math.min(dpr, 1.6), ultra: Math.min(dpr, 2) }[q];
+    // never below native CSS resolution: low-end gets cheaper effects, not blur
+    const pr = { low: Math.min(dpr, 1.25), medium: Math.min(dpr, 1.5), high: Math.min(dpr, 1.5), ultra: Math.min(dpr, 2) }[q];
     this.basePR = pr;
     this.renderer.setPixelRatio(pr);
     this.renderer.shadowMap.enabled = q !== 'low';
+    this.renderer.shadowMap.type = q === 'ultra' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.shadowKey = '';
     const sm = { low: 512, medium: 1024, high: 2048, ultra: 4096 }[q];
     this.sun.shadow.mapSize.set(sm, sm);
     if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
@@ -119,7 +144,7 @@ export class Game {
     sc.updateProjectionMatrix();
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 2.5;
-    this.useComposer = q !== 'low';
+    this.useComposer = q === 'high' || q === 'ultra';
     this.setupComposer();
     this.resize();
   }
@@ -147,7 +172,8 @@ export class Game {
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0); gl_FragColor = vec4(clamp(c.rgb, 0.0, 48.0), c.a); }',
     }));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.42, 0.5, 0.92);
+    const bs = this.quality === 'ultra' ? 1 : 0.5;
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(Math.round(size.x * bs), Math.round(size.y * bs)), 0.42, 0.5, 0.92);
     c.addPass(this.bloom);
     c.addPass(new OutputPass());
     this.composer = c;
@@ -205,6 +231,7 @@ export class Game {
     this.scene.environmentIntensity = th.light.env;
     this.viewmodel.setLighting(th.light.sun, th.light.sunI);
     this.player.gravityScale = data.gravity || 1;
+    this.shadowKey = '';
     if (this.renderPass) this.renderPass.scene = this.scene;
   }
 
@@ -343,10 +370,18 @@ export class Game {
 
     // shadow camera follows player (snapped to texels)
     if (this.sunDir) {
-      const texel = 2800 / this.sun.shadow.mapSize.x;
-      const cx = Math.round(ox / texel) * texel, cz = Math.round(oz / texel) * texel, cy = Math.round(oy / texel) * texel;
-      this.sun.target.position.set(cx, cy, cz);
-      this.sun.position.set(cx + this.sunDir.x * 4000, cy + this.sunDir.y * 4000, cz + this.sunDir.z * 4000);
+      // coarse grid: the shadow map is only re-rendered when the player enters a new cell
+      const grid = 160;
+      const cx = Math.round(ox / grid) * grid, cz = Math.round(oz / grid) * grid, cy = Math.round(oy / grid) * grid;
+      const key = cx + ',' + cy + ',' + cz;
+      if (key !== this.shadowKey) {
+        this.shadowKey = key;
+        this.sun.target.position.set(cx, cy, cz);
+        this.sun.position.set(cx + this.sunDir.x * 4000, cy + this.sunDir.y * 4000, cz + this.sunDir.z * 4000);
+        this.sun.target.updateMatrixWorld();
+        this.sun.updateMatrixWorld();
+        this.renderer.shadowMap.needsUpdate = true;
+      }
     }
 
     if (this.level) this.level.update(dt, this.camera.position);
@@ -383,8 +418,8 @@ export class Game {
       this.fpsAcc = 0; this.fpsFrames = 0;
       // adaptive quality for 'auto'
       if (Save.s.quality === 'auto' && this.state === 'play') {
-        if (this.fps < 38) this.lowFpsTime += 0.5; else this.lowFpsTime = Math.max(0, this.lowFpsTime - 0.25);
-        if (this.lowFpsTime > 3) {
+        if (this.fps < 50) this.lowFpsTime += 0.5; else this.lowFpsTime = Math.max(0, this.lowFpsTime - 0.25);
+        if (this.lowFpsTime > 2.5) {
           const order = ['ultra', 'high', 'medium', 'low'];
           const i = order.indexOf(this.quality);
           if (i < order.length - 1) {
