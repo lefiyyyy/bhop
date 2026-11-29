@@ -159,11 +159,13 @@ export function installStoreUI(UI) {
     const idx = list.findIndex(m => m.id === map.id);
     const training = !d.tutorialDone;
     const badge = (n) => (n ? `<span class="h4-badge">${n > 9 ? '9+' : n}</span>` : '');
+    const intro = !this._menuQuiet;
+    this._menuQuiet = false;
     this.html(`
-      <div class="screen home home4">
+      <div class="screen home home4 ${intro ? 'intro' : ''}">
         <div class="h4-shade"></div>
         <header class="h4-top">
-          <div class="h4-logo">AIR<span>STRAFE</span></div>
+          <div class="h4-logo"><span class="a">AIR</span><span class="b">STRAFE</span><i class="hopdot"></i></div>
           <div class="spacer"></div>
           <button class="h4-pill coins-chip" data-nav="shop"><span class="coin-ico"></span><b class="coin-val">${formatNumber(d.coins)}</b><i>+</i></button>
           <button class="h4-pill keys-chip" data-nav="packs">${KEY_ICO}<b class="key-val">${Store.keys}</b><i>+</i></button>
@@ -171,12 +173,12 @@ export function installStoreUI(UI) {
           <button class="h4-icon b-settings" title="Settings">${ICON.gear}</button>
         </header>
 
-        <section class="h4-map">
+        <section class="h4-map h4-tilt">
           ${training ? `
             <div class="h4-tier" style="--tc:#2bb673">FIRST TIME?</div>
             <div class="h4-name solo">TRAINING</div>
             <div class="h4-info">Learn to bunny hop in about 2 minutes</div>
-            <button class="h4-play b-play">${ICON.play}<span>START</span></button>
+            <div class="h4-playwrap"><button class="h4-play b-play"><i class="stripes"></i><i class="shine"></i>${ICON.play}<span>START</span></button></div>
             <div class="h4-subs"><button class="h4-sub b-maps">${ICON.grid}MAPS</button><button class="h4-sub b-skip">SKIP</button></div>
           ` : `
             <div class="h4-tier" style="--tc:${tier.color}">${isSurf ? 'SURF' : `TIER ${tier.id} · ${tier.name}`}</div>
@@ -186,7 +188,7 @@ export function installStoreUI(UI) {
               <button class="h4-arrow next b-next" ${list.length < 2 ? 'disabled' : ''} aria-label="Next map">${ICON.back}</button>
             </div>
             <div class="h4-info"><span class="h4-stars">${'★'.repeat(medal)}<em>${'★'.repeat(3 - medal)}</em></span><span>${rec.best ? 'BEST ' + formatTime(rec.best) : 'NOT CLEARED YET'}</span></div>
-            <button class="h4-play b-play">${ICON.play}<span>PLAY</span></button>
+            <div class="h4-playwrap"><button class="h4-play b-play"><i class="stripes"></i><i class="shine"></i>${ICON.play}<span>PLAY</span></button></div>
             <div class="h4-subs">
               <button class="h4-sub b-maps">${ICON.grid}ALL MAPS</button>
               <button class="h4-sub b-daily">${ICON.calendar}DAILY</button>
@@ -195,26 +197,27 @@ export function installStoreUI(UI) {
         </section>
 
         <section class="h4-right">
-          <button class="h4-card h4-deal b-deal" style="--rc:${fi.rarity.color}">
+          <button class="h4-card h4-deal h4-tilt b-deal" style="--rc:${fi.rarity.color}">
             <div class="h4-cap"><b>DEAL OF THE DAY</b><span class="timer" data-until="${Date.now() + untilMidnight()}">${timeLeft(untilMidnight())}</span></div>
-            <div class="art">${itemSVG(fi.weapon, skinSwatchURL(fi.skin), ++uid)}${f.bought ? '' : `<span class="h4-off">-${f.off}%</span>`}</div>
+            <div class="art"><i class="rays"></i><i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i>${itemSVG(fi.weapon, skinSwatchURL(fi.skin), ++uid)}${f.bought ? '' : `<span class="h4-off">-${f.off}%</span>`}</div>
             <div class="row">
               <div><div class="rar" style="color:${fi.rarity.color}">${fi.rarity.name}</div><div class="nm">${esc(fi.skinName)}</div><div class="wp">${esc(fi.weaponName)}</div></div>
               <div class="pr">${f.bought ? '<b class="owned">OWNED</b>' : `<s>${formatNumber(f.base)}</s>${priceTag(f.price)}`}</div>
             </div>
           </button>
-          <div class="h4-card h4-chests">
+          <div class="h4-card h4-chests h4-tilt">
             <div class="h4-cap"><b>CHESTS</b><span>${chests.some(Boolean) ? '' : 'Win runs to earn'}</span></div>
             <div class="chest-row">${chests.map((c, i) => this.chestSlot(c, i)).join('')}</div>
           </div>
         </section>
 
+        <div class="h4-speedo"><div class="lbl"><i class="rec"></i>LIVE DEMO RUN</div><b class="v">0</b><small>U/S</small><div class="bar"><i></i></div></div>
         <nav class="h4-dock">
-          <button class="h4-dbtn b-loadout" style="--dc:#7c5cff">${ICON.knife}<span>LOADOUT</span></button>
-          <button class="h4-dbtn b-shop" style="--dc:#ff8a1f">${ICON.gift}<span>SHOP</span>${badge(f.bought ? 0 : 1)}</button>
-          <button class="h4-dbtn b-crates" style="--dc:#2bb673">${ICON.crate}<span>CRATES</span>${badge((pend.freeCrate ? 1 : 0) + pend.tokens)}</button>
-          <button class="h4-dbtn b-pass" style="--dc:#2f7bff">${ICON.star}<span>HOP PASS</span>${badge(pend.pass)}</button>
-          <button class="h4-dbtn b-missions" style="--dc:#ff4d6d">${ICON.list}<span>MISSIONS</span>${badge(claimable)}</button>
+          <button class="h4-dbtn b-loadout" style="--dc:#7c5cff"><span class="ic">${ICON.knife}</span><span>LOADOUT</span></button>
+          <button class="h4-dbtn b-shop" style="--dc:#ff8a1f"><span class="ic">${ICON.gift}</span><span>SHOP</span>${badge(f.bought ? 0 : 1)}</button>
+          <button class="h4-dbtn b-crates" style="--dc:#2bb673"><span class="ic">${ICON.crate}</span><span>CRATES</span>${badge((pend.freeCrate ? 1 : 0) + pend.tokens)}</button>
+          <button class="h4-dbtn b-pass" style="--dc:#2f7bff"><span class="ic">${ICON.star}</span><span>HOP PASS</span>${badge(pend.pass)}</button>
+          <button class="h4-dbtn b-missions" style="--dc:#ff4d6d"><span class="ic">${ICON.list}</span><span>MISSIONS</span>${badge(claimable)}</button>
         </nav>
       </div>`);
     this.on('[data-nav]', 'click', (e) => this.go(e.currentTarget.dataset.nav));
@@ -226,6 +229,7 @@ export function installStoreUI(UI) {
       Save.save();
       Audio.uiClick && Audio.uiClick();
       this.root.querySelector('.home4').classList.add('swap');
+      this._menuQuiet = true;
       setTimeout(() => this.showMenu(), 120);
     };
     this.on('.b-prev', 'click', () => cycle(-1));
@@ -246,6 +250,28 @@ export function installStoreUI(UI) {
     this.on('.b-deal', 'click', () => this.showShop('featured'));
     this.bindChests();
     this.startTimers();
+    // live speed of the demo run in the background
+    const sv = this.root.querySelector('.h4-speedo .v'), sb = this.root.querySelector('.h4-speedo .bar i');
+    cancelAnimationFrame(this._speedoRaf);
+    const tick = () => {
+      if (this.screen !== 'menu' || !sv || !sv.isConnected) return;
+      const v = g.demo ? Math.round(g.demo.speed) : 0;
+      sv.textContent = v;
+      sv.style.color = v > 750 ? '#ffb02e' : v > 520 ? '#ffd94a' : '#fff';
+      sb.style.width = Math.min(100, v / 9) + '%';
+      this._speedoRaf = requestAnimationFrame(tick);
+    };
+    tick();
+    // 3D tilt on hover (mouse only)
+    for (const el of this.root.querySelectorAll('.h4-tilt')) {
+      el.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--ry', (((e.clientX - r.left) / r.width - 0.5) * 9).toFixed(2) + 'deg');
+        el.style.setProperty('--rx', (-((e.clientY - r.top) / r.height - 0.5) * 9).toFixed(2) + 'deg');
+      });
+      el.addEventListener('pointerleave', () => { el.style.setProperty('--ry', '0deg'); el.style.setProperty('--rx', '0deg'); });
+    }
   };
 
   P.compact = function () { return document.body.classList.contains('compact'); };

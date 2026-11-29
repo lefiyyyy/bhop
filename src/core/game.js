@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Movement, Player, EYE_HEIGHT, HULL_MINS, HULL_MAXS } from '../physics/movement.js';
 import { Level } from '../world/level.js';
 import { Sky } from '../world/sky.js';
@@ -139,6 +140,13 @@ export class Game {
     vmPass.clearDepth = true;
     c.addPass(vmPass);
     this.vmPass = vmPass;
+    // Guard the HDR buffer: a single NaN/Inf pixel would otherwise be smeared
+    // by the bloom mip chain into large black rectangles on some GPUs.
+    c.addPass(new ShaderPass({
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0); gl_FragColor = vec4(clamp(c.rgb, 0.0, 48.0), c.a); }',
+    }));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.42, 0.5, 0.92);
     c.addPass(this.bloom);
     c.addPass(new OutputPass());
@@ -202,6 +210,7 @@ export class Game {
 
   // mode: { type: 'campaign'|'surf'|'tutorial'|'daily'|'endless', id }
   startMode(mode) {
+    this.demo = null;
     this.mode = mode;
     let data;
     this.endless = null;
@@ -277,7 +286,7 @@ export class Game {
     // mouse look (applied per frame for responsiveness)
     let [mdx, mdy] = inp.consumeMouse();
     if (this.state === 'menu') {
-      this.updateMenuCamera(dt);
+      if (!this.updateDemo(dt)) this.updateMenuCamera(dt);
       mdx = Math.sin(this.time * 0.7) * 1.2; mdy = Math.cos(this.time * 0.5) * 0.6;
       this.menuTrickT = (this.menuTrickT || 0) + dt;
       if (this.showViewmodelInMenu && this.menuTrickT > 7 && !this.viewmodel.isBusy()) {
@@ -322,7 +331,7 @@ export class Game {
     const sideIn = playing ? this.input.moveAxes().side : 0;
     const yawRate = (p.yaw - (this._rollYaw ?? p.yaw)) / Math.max(dt, 1e-3);
     this._rollYaw = p.yaw;
-    const rollTarget = s.viewRoll === false || !playing ? 0 : clamp(-sideIn * 0.025 + (p.onGround ? 0 : clamp(yawRate, -4, 4) * 0.008), -0.06, 0.06);
+    const rollTarget = this.state === 'menu' && this.demo ? this.demo.roll : s.viewRoll === false || !playing ? 0 : clamp(-sideIn * 0.025 + (p.onGround ? 0 : clamp(yawRate, -4, 4) * 0.008), -0.06, 0.06);
     this.roll = damp(this.roll || 0, rollTarget, 6, dt);
     this.camera.rotation.set(p.pitch, p.yaw, this.roll);
     // FOV: horizontal CS-style fov at 4:3 converted to vertical
@@ -350,7 +359,7 @@ export class Game {
     this.sky.update(dt, this.camera);
     this.effects.update(dt);
     this.ghost.update(dt, playing && this.run.timer === 'running', s.showGhost && !this.endless);
-    this.speedLines.update(dt, playing ? speed : 0, s.showSpeedLines);
+    this.speedLines.update(dt, playing || (this.state === 'menu' && this.demo) ? speed : 0, s.showSpeedLines);
 
     // viewmodel
     this.viewmodel.visible = this.state !== 'menu' || !!this.showViewmodelInMenu;
@@ -949,6 +958,58 @@ export class Game {
     this.prevOrigin = this.player.origin.slice();
     this.menuYaw = sp.yaw;
     this.menuT = 0;
+    this.startDemo();
+  }
+
+  // Attract mode: the menu backdrop is a first-person run that bunny hops
+  // along the course line, strafing and gaining speed, then loops.
+  startDemo() {
+    const path = (this.data && this.data.path) || [];
+    const def = this.data && findMap(this.data.id);
+    this.demo = path.length > 2 ? { path, seg: 0, u: 0, speed: 300, yaw: null, side: 1, roll: 0, surf: !!(def && def.surf), air: false } : null;
+  }
+
+  updateDemo(dt) {
+    const d = this.demo;
+    if (!d) return false;
+    const P = d.path;
+    const segLen = (i) => Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][2] - P[i][2]) || 1;
+    let step = d.speed * dt;
+    while (step > 0) {
+      const len = segLen(d.seg);
+      const left = (1 - d.u) * len;
+      if (step < left) { d.u += step / len; step = 0; break; }
+      step -= left; d.seg++; d.u = 0; d.side = -d.side;
+      if (d.air) { this.viewmodel.onLand(0.45); d.air = false; }
+      if (d.seg >= P.length - 1) { d.seg = 0; d.speed = 300; d.yaw = null; step = 0; }
+    }
+    const a = P[d.seg], b = P[d.seg + 1];
+    const len = segLen(d.seg);
+    const hop = !d.surf && len > 70;
+    if (hop && !d.air && d.u < 0.5) { this.viewmodel.onJump(); d.air = true; }
+    const h = hop ? Math.min(48, len * 0.2) : 0;
+    const x = a[0] + (b[0] - a[0]) * d.u, z = a[2] + (b[2] - a[2]) * d.u;
+    const y = a[1] + (b[1] - a[1]) * d.u + Math.sin(Math.PI * d.u) * h;
+    const p = this.player;
+    p.origin = [x, y, z];
+    this.prevOrigin = p.origin.slice();
+    const dx = (b[0] - a[0]) / len, dz = (b[2] - a[2]) / len;
+    p.velocity = [dx * d.speed, hop ? Math.cos(Math.PI * d.u) * h * 3 : 0, dz * d.speed];
+    p.onGround = !hop;
+    // look ahead along the line, swinging into each strafe
+    const c = P[Math.min(P.length - 1, d.seg + 2)];
+    const want = Math.atan2(-(c[0] - x), -(c[2] - z));
+    if (d.yaw == null) d.yaw = want;
+    let dy = want - d.yaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    d.yaw += dy * Math.min(1, dt * 2.5);
+    const sw = hop ? Math.sin(Math.PI * d.u) * d.side : 0;
+    p.yaw = d.yaw + sw * 0.1;
+    p.pitch = damp(p.pitch, -0.07 - (hop ? Math.cos(Math.PI * d.u) * 0.05 : 0), 4, dt);
+    d.roll = -sw * 0.035;
+    d.speed = Math.min(900, d.speed + dt * 30);
+    return true;
   }
 
   updateMenuCamera(dt) {
