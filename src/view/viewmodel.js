@@ -158,6 +158,20 @@ const TRICKSETS = {
   kunai: [['ringSpin', 'toss'], ['toss', 'ringSpin', 'bladeDance'], ['ringStorm', 'throwCatch', 'helicopter']],
 };
 
+// short "catch" beat between chained tricks: the arm dips and settles
+const CATCH = { dur: 0.32, fn: (t, o) => { o.aPos.y = -Math.sin(t * Math.PI) * 1.6; o.aRot.x = Math.sin(t * Math.PI) * 0.12; } };
+
+// full knife routines for the SPIN button (2–4 s each, original sequences)
+const ROUTINES = {
+  tactical: [['twirl', 'flip', 'doubleTwirl'], ['reverseGrip', 'bladeDance', 'throwCatch'], ['helicopter', 'bigFlip'], ['roll', 'twirl', 'throwCatch']],
+  talon: [['ringSpin', 'ringStorm'], ['twirl', 'ringSpin', 'throwCatch'], ['reverseGrip', 'ringStorm', 'bigFlip']],
+  balisong: [['balisongAerial', 'balisongFan', 'balisongStorm'], ['balisongFan', 'throwCatch'], ['balisongAerial', 'bigFlip', 'balisongAerial']],
+  bayonet: [['twirl', 'flip', 'reverseGrip'], ['helicopter', 'throwCatch'], ['doubleTwirl', 'bigFlip', 'roll']],
+  kukri: [['roll', 'bladeDance', 'flip'], ['helicopter', 'throwCatch'], ['twirl', 'bigFlip']],
+  cleaver: [['roll', 'flip', 'doubleTwirl'], ['bigFlip', 'throwCatch'], ['reverseGrip', 'helicopter']],
+  kunai: [['toss', 'ringSpin', 'throwCatch'], ['ringStorm', 'toss'], ['helicopter', 'bladeDance', 'toss']],
+};
+
 // ---------------------------------------------------------------- inspects
 const INSPECTS = [
   {
@@ -301,6 +315,9 @@ class AuraFX {
   }
 }
 
+const SHOW_Z = 48;
+const RIM_BASE = new THREE.Color(0x88aaff);
+
 export class ViewModel {
   constructor(renderer) {
     this.renderer = renderer;
@@ -358,12 +375,18 @@ export class ViewModel {
     this.visible = true;
     this.showcase = 0;      // 0..1 blend into the menu turntable pose
     this.showcaseOn = false;
+    this.showNdc = new THREE.Vector2(0.1, 0.06); // where the showcase knife sits on screen (NDC)
+    this.showPos = new THREE.Vector3(0, 0, -SHOW_Z);
+    this.showQuat = new THREE.Quaternion();
+    this.showEuler = new THREE.Euler();
+    this.keyBase = 1.6;
     this.lastTrickName = '';
   }
 
   setLighting(sunColor, intensity = 1) {
     this.key.color.set(sunColor);
     this.key.intensity = 1.1 + intensity * 0.2;
+    this.keyBase = this.key.intensity;
   }
 
   equip(knifeType, knifeSkin, gloveSkin) {
@@ -404,30 +427,43 @@ export class ViewModel {
     }
   }
 
-  play(def) { this.current = { def, t: 0 }; return true; }
+  // play one animation (clears any queued routine)
+  play(def) { this.queue = []; this.current = { def, t: 0 }; return true; }
   isBusy() { return !!this.current; }
 
-  // automatic trick on a hop (only when idle)
+  // play a chained routine: several tricks back to back with a catch beat between
+  playRoutine(names, slow = 1.35) {
+    const defs = [];
+    names.forEach((n, i) => {
+      const base = TRICKS[n];
+      if (!base) return;
+      defs.push({ dur: base.dur * slow, fn: base.fn });
+      if (i < names.length - 1) defs.push(CATCH);
+    });
+    if (!defs.length) return false;
+    this.queue = defs.slice(1);
+    this.current = { def: defs[0], t: 0 };
+    this.lastTrickName = names.map(n => TRICK_LABELS[n] || n.toUpperCase()).join(' › ');
+    return this.lastTrickName;
+  }
+
+  // automatic routine on a hop (only when idle); longer chains at higher speed
   trick(level = 0) {
     if (this.current && this.current.def !== DRAW) return false;
     const sets = TRICKSETS[this.knifeType] || TRICKSETS.tactical;
     const set = sets[clamp(level, 0, sets.length - 1)];
-    const name = set[Math.floor(Math.random() * set.length)];
-    this.play(TRICKS[name]);
-    this.trail.burst = 0.6;
-    this.lastTrickName = TRICK_LABELS[name] || name.toUpperCase();
-    return this.lastTrickName;
+    const pick = () => set[Math.floor(Math.random() * set.length)];
+    const names = level >= 2 ? [pick(), pick()] : [pick()];
+    this.trail.burst = 0.8;
+    return this.playRoutine(names, 1.3);
   }
 
-  // player-triggered spin: cycles through the knife's whole repertoire
+  // player-triggered combo: a 2–4 second routine from this knife's playbook
   spin() {
-    const sets = TRICKSETS[this.knifeType] || TRICKSETS.tactical;
-    const all = [...new Set(sets.flat())];
-    const name = all[this.trickCycle++ % all.length];
-    this.play(TRICKS[name]);
-    this.trail.burst = 0.8;
-    this.lastTrickName = TRICK_LABELS[name] || name.toUpperCase();
-    return this.lastTrickName;
+    const list = ROUTINES[this.knifeType] || ROUTINES.tactical;
+    const names = list[this.trickCycle++ % list.length];
+    this.trail.burst = 1.2;
+    return this.playRoutine(names, 1.35);
   }
 
   inspect() {
@@ -491,32 +527,40 @@ export class ViewModel {
     if (this.current) {
       const c = this.current;
       if (this.freeze <= 0) c.t += dt / c.def.dur;
-      if (c.t >= 1) this.current = null;
-      else c.def.fn(c.t, o, this.knife || {});
+      if (c.t >= 1) {
+        const next = this.queue && this.queue.shift();
+        this.current = next ? { def: next, t: 0 } : null;
+        if (next) { this.trail.burst = Math.max(this.trail.burst, 0.5); if (this.onBeat) this.onBeat(); }
+      } else c.def.fn(c.t, o, this.knife || {});
     }
     this.armGroup.position.add(o.aPos);
     this.armGroup.rotation.set(o.aRot.x, o.aRot.y, o.aRot.z);
 
-    // menu showcase: hand hidden, knife on a slow turntable
+    // menu showcase: hand hidden, knife on a slow turntable, placed by screen position
     if (this.knife && this.basePos) {
       const s = this.showcase;
-      const showPos = new THREE.Vector3(6.5, 1.5, -46);
-      const showQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.15, 0, -0.75));
-      this.handAnchor.position.copy(this.basePos).lerp(showPos, s);
-      this.handAnchor.quaternion.copy(this.baseQuat).slerp(showQuat, s);
+      const cam = this.camera;
+      const halfH = Math.tan(cam.fov * Math.PI / 360) * SHOW_Z;
+      this.showPos.set(halfH * cam.aspect * this.showNdc.x, halfH * this.showNdc.y + Math.sin(this.time * 1.1) * 0.45, -SHOW_Z);
+      this.showQuat.setFromEuler(this.showEuler.set(0.1, this.time * 0.5, -0.6, 'YXZ'));
+      this.handAnchor.position.copy(this.basePos).lerp(this.showPos, s);
+      this.handAnchor.quaternion.copy(this.baseQuat).slerp(this.showQuat, s);
       this.handAnchor.scale.setScalar(0.76 - s * 0.1);
       if (this.hand) this.hand.visible = s < 0.5;
+      // studio lighting while on display
+      this.key.intensity = this.keyBase + (2.4 - this.keyBase) * s;
+      if (this.knifeMats) this.rim.color.copy(RIM_BASE).lerp(this.knifeMats.glowColor, s * 0.85);
+      this.rim.intensity = 1.2 + s * 2.2;
     }
-    const spinY = this.showcase * this.time * 0.9;
     if (o.pivot) {
       const p = o.pivot;
       this.knifeHolder.position.set(-p.x, p.y, -p.z).add(o.kPos);
-      this.knifeHolder.rotation.set(o.kRot.x, o.kRot.y + spinY, o.kRot.z);
+      this.knifeHolder.rotation.set(o.kRot.x, o.kRot.y, o.kRot.z);
       this.knife.group.position.set(p.x, -p.y, p.z);
     } else {
       this.knifeHolder.position.copy(o.kPos);
-      if (this.showcase > 0.01 && this.knife) this.knifeHolder.position.y -= this.knife.tipY * 0.3 * this.showcase;
-      this.knifeHolder.rotation.set(o.kRot.x, o.kRot.y + spinY, o.kRot.z);
+      if (this.showcase > 0.01 && this.knife) this.knifeHolder.position.y -= (this.knife.tipY - 9) * 0.5 * this.showcase;
+      this.knifeHolder.rotation.set(o.kRot.x, o.kRot.y, o.kRot.z);
       if (this.knife) this.knife.group.position.set(0, 0, 0);
     }
     if (this.knife && this.knife.handles) {

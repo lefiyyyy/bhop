@@ -1,10 +1,10 @@
 // Boot sequence: SDK init -> save load -> renderer/game -> first frame -> menu or onboarding.
-import '@fontsource/rajdhani/latin-500.css';
-import '@fontsource/rajdhani/latin-600.css';
-import '@fontsource/rajdhani/latin-700.css';
-import '@fontsource/orbitron/latin-700.css';
-import '@fontsource/orbitron/latin-800.css';
-import '@fontsource/orbitron/latin-900.css';
+import '@fontsource/barlow-semi-condensed/latin-500.css';
+import '@fontsource/barlow-semi-condensed/latin-600.css';
+import '@fontsource/barlow-semi-condensed/latin-700.css';
+import '@fontsource/barlow-condensed/latin-600.css';
+import '@fontsource/barlow-condensed/latin-700.css';
+import '@fontsource/barlow-condensed/latin-800.css';
 import './ui/style.css';
 
 import { SDK } from './core/sdk.js';
@@ -16,10 +16,30 @@ import { Audio } from './audio/audio.js';
 import { UI } from './ui/ui.js';
 import { Game } from './core/game.js';
 
-const loadBar = document.querySelector('.load-bar i');
 const loadText = document.querySelector('.load-text');
+const ldFill = document.querySelector('.ld-fill');
+const ldSpeed = document.querySelector('.ld-speed b');
+const ldTip = document.querySelector('.ld-tip');
+const TIPS = [
+  'Hold SPACE to keep hopping — never touch the ground',
+  'In the air: hold A and turn left, hold D and turn right',
+  'Release W in the air. Strafing is what builds speed',
+  'Slash the glowing crystals for bonus credits',
+  'Press Q to spin your knife, F to inspect it',
+  'Win runs to earn chests — gold medals give better ones',
+];
+let tipI = 0;
+const tipTimer = setInterval(() => { if (ldTip) { tipI = (tipI + 1) % TIPS.length; ldTip.textContent = TIPS[tipI]; } }, 1800);
+let shown = 0, target = 0;
+(function tickGauge() {
+  shown += (target - shown) * 0.12;
+  if (ldFill) ldFill.style.strokeDashoffset = String(252 * (1 - shown));
+  if (ldSpeed) ldSpeed.textContent = Math.round(shown * 1000);
+  if (document.getElementById('loading')) requestAnimationFrame(tickGauge);
+  else clearInterval(tipTimer);
+})();
 function progress(p, text) {
-  if (loadBar) loadBar.style.width = `${Math.round(p * 100)}%`;
+  target = p;
   if (text && loadText) loadText.textContent = text;
 }
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -33,6 +53,28 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Uniform UI scale: menus and HUD are laid out at a 1280x720 reference and
+// scaled to the screen; layout classes follow the *scaled* size.
+function applyUIScale() {
+  const w = window.innerWidth, h = window.innerHeight;
+  let s = Math.min(w / 1280, h / 720);
+  s = w >= h ? Math.max(0.6, Math.min(1.35, s)) : Math.max(0.5, Math.min(1, w / 760));
+  const cw = w / s, ch = h / s;
+  const root = document.documentElement, b = document.body;
+  root.style.setProperty('--uiscale', s.toFixed(4));
+  b.classList.toggle('compact', cw < 900 || ch < 560);
+  b.classList.toggle('short', ch < 460);
+  b.classList.toggle('h700', ch < 700);
+  b.classList.toggle('lt1200', cw < 1200);
+  b.classList.toggle('lt1050', cw < 1050);
+  b.classList.toggle('lt1450', cw < 1450);
+  b.classList.toggle('lt1320', cw < 1320 && cw >= 1200);
+  b.classList.toggle('portrait', w < h && cw < 600);
+}
+applyUIScale();
+window.addEventListener('resize', applyUIScale);
+window.addEventListener('orientationchange', () => setTimeout(applyUIScale, 200));
 
 async function boot() {
   progress(0.05, 'Connecting');
@@ -76,16 +118,18 @@ async function boot() {
   window.addEventListener('keydown', unlockAudio, { capture: true });
 
   mark('game created');
-  progress(0.55, 'Building world');
+  progress(0.55, 'Building map');
   await nextFrame();
-  game.setupMenuScene(ui.pickMenuMap());
+  game.setupMenuScene(ui.menuMapId());
+  ui.restoreEquip();
   mark('menu scene built');
   progress(0.8, 'Compiling shaders');
   await nextFrame();
-  game.renderer.compile(game.scene, game.camera);
+  game.precompile();
   game.render();
   mark('first render');
   progress(1, 'Ready');
+  await new Promise(r => setTimeout(r, 450));
 
   // main loop
   let last = performance.now();
@@ -121,9 +165,8 @@ async function boot() {
 
 function addSkipTraining(ui) {
   const btn = document.createElement('button');
-  btn.className = 'btn ghost small';
+  btn.className = 'btn small skip-training';
   btn.textContent = 'SKIP TRAINING';
-  btn.style.cssText = 'position:absolute;right:18px;top:52px;z-index:40;';
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     Save.data.tutorialDone = true;
@@ -131,7 +174,7 @@ function addSkipTraining(ui) {
     btn.remove();
     ui.showMenu();
   });
-  document.getElementById('app').appendChild(btn);
+  document.getElementById('overlay').appendChild(btn);
   const check = setInterval(() => {
     if (ui.screen === 'menu' || ui.screen === 'finish' || Save.data.tutorialDone) { btn.remove(); clearInterval(check); }
   }, 500);

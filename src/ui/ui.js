@@ -145,7 +145,7 @@ export class UI {
     this.hudRoot.classList.add('hidden');
     this.touch.show(false);
     const g = this.game;
-    if (g.state !== 'menu') { g.toMenu(); g.setupMenuScene(this.pickMenuMap()); }
+    if (g.state !== 'menu') { g.toMenu(); g.setupMenuScene(this.menuMapId()); }
     g.showViewmodelInMenu = true;
     this.restoreEquip();
     const d = Save.data;
@@ -594,10 +594,12 @@ export class UI {
   showLoadout() {
     this.screen = 'loadout';
     this.navActive = 'loadout';
-    this.game.viewmodel.setShowcase(false);
     this.game.showViewmodelInMenu = true;
     const d = Save.data;
     const slot = this.invTab;
+    // knives go on the display stand; gloves are shown on the hand
+    this.game.viewmodel.setShowcase(slot !== 'gloves');
+    this.game.viewmodel.showNdc.set(0.5, 0.3);
     const items = d.inventory.filter(e => { const i = itemInfo(e.item); return i && i.slot === slot; })
       .sort((a, b) => itemInfo(b.item).rarityIndex - itemInfo(a.item).rarityIndex || b.t - a.t);
     if (!this.selectedUid || !items.find(i => i.uid === this.selectedUid)) this.selectedUid = d.equipped[slot];
@@ -860,7 +862,7 @@ export class UI {
         <div class="streak-row">${STREAK_REWARDS.map((r, i) => `<div class="streak-day ${i < dayIdx ? 'done' : ''} ${i === dayIdx ? 'today' : ''}"><span class="muted">DAY ${i + 1}</span><b><span class="coin-ico"></span>${r}</b></div>`).join('')}</div>
         <div class="actions"><button class="btn gold big b-claimday">${ICON.gift} CLAIM +${STREAK_REWARDS[dayIdx]}</button></div>
       </div>`;
-    document.getElementById('app').appendChild(wrap);
+    document.getElementById('overlay').appendChild(wrap);
     wrap.querySelector('.b-claimday').addEventListener('click', () => {
       Audio.ensure();
       const r = Economy.claimStreak();

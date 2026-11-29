@@ -5,7 +5,7 @@ import { Economy, rankFor, xpForLevel } from '../core/economy.js';
 import { Store, CHEST_TYPES, BUNDLES, CRATE_KEY_COST, SIGNATURE } from '../core/store.js';
 import { Audio } from '../audio/audio.js';
 import { SDK } from '../core/sdk.js';
-import { MAPS, SURF_MAPS } from '../world/maps.js';
+import { MAPS, SURF_MAPS, TIERS, findMap } from '../world/maps.js';
 import { SKINS, RARITIES, CRATES, itemInfo, KNIFE_TYPES, WEAPONS, SHOP_PRICE } from '../view/items.js';
 import { skinSwatchURL } from '../view/skins.js';
 import { formatTime, formatNumber, todayKey } from '../core/rng.js';
@@ -78,7 +78,7 @@ export function installStoreUI(UI) {
   };
 
   P.refreshTopbar = function () {
-    const tb = this.q('.topbar');
+    const tb = this.q('.topbar') || this.q('.h4-top');
     if (!tb) return;
     const d = Save.data;
     const cv = tb.querySelector('.coin-val'); if (cv) cv.textContent = formatNumber(d.coins);
@@ -111,6 +111,22 @@ export function installStoreUI(UI) {
   };
 
   // ------------------------------------------------------------ home
+  // maps the home screen can cycle through (unlocked campaign + surf)
+  P.menuMaps = function () {
+    const stars = this.totalStars();
+    const list = MAPS.filter(m => stars >= TIERS[m.tier - 1].unlockStars);
+    if (stars >= 4) list.push(...SURF_MAPS);
+    return list;
+  };
+
+  P.menuMapId = function () {
+    const list = this.menuMaps();
+    const sel = Save.data.menuMap;
+    if (sel && list.some(m => m.id === sel)) return sel;
+    const next = this.nextCampaignMap();
+    return (next || list[list.length - 1] || MAPS[0]).id;
+  };
+
   P.showMenu = function () {
     document.body.classList.remove('in-game');
     this.screen = 'menu';
@@ -118,85 +134,121 @@ export function installStoreUI(UI) {
     this.hudRoot.classList.add('hidden');
     this.touch.show(false);
     const g = this.game;
-    if (g.state !== 'menu') { g.toMenu(); g.setupMenuScene(this.pickMenuMap()); }
-    g.showViewmodelInMenu = !this.compact();
-    g.viewmodel.setShowcase(!this.compact());
+    const mapId = this.menuMapId();
+    if (g.state !== 'menu' || !g.data || g.data.id !== mapId) { if (g.state !== 'menu') g.toMenu(); g.setupMenuScene(mapId); }
+    g.showViewmodelInMenu = true;
+    g.viewmodel.setShowcase(false);
     this.restoreEquip();
     const d = Save.data;
-    const dd = d.daily.day === todayKey() ? d.daily : { best: null, rewarded: false };
-    const eq = Economy.equippedItem('knife');
-    const ei = eq ? itemInfo(eq.item) : null;
-    const nextMap = this.nextCampaignMap();
+    Store.ensure();
     const shop = Store.deals();
     const f = shop.featured;
     const fi = itemInfo(f.item);
     const chests = Store.chests();
-    const passTier = Store.passTier();
-    const nextReward = Store.passReward(Math.min(Store.PASS_TIERS, passTier + 1));
-    const freeReady = Economy.freeCrateReady();
+    const pend = Store.pending();
     const missions = Economy.ensureMissions();
-    const misDone = missions.list.filter(m => m.progress >= m.target).length;
-    const claimable = missions.list.filter(m => !m.claimed && m.progress >= m.target).length;
+    const claimable = missions.list.filter(m => !m.claimed && m.progress >= m.target).length + (Economy.canClaimStreak() ? 1 : 0);
+    const r = rankFor(d.level);
+    const pct = Math.min(100, d.xp / xpForLevel(d.level) * 100);
+    const list = this.menuMaps();
+    const map = findMap(mapId) || MAPS[0];
+    const isSurf = !!map.surf;
+    const tier = isSurf ? { name: 'SURF', color: '#2f7bff', id: 'S' } : TIERS[map.tier - 1];
+    const rec = d.maps[map.id] || {};
+    const medal = Math.min(3, rec.medal || 0);
+    const idx = list.findIndex(m => m.id === map.id);
+    const training = !d.tutorialDone;
+    const badge = (n) => (n ? `<span class="h4-badge">${n > 9 ? '9+' : n}</span>` : '');
     this.html(`
-      <div class="screen home">
-        <div class="backdrop home-shade"></div>
-        ${this.topbar()}
-        <div class="home-grid">
-          <section class="home-left">
-            <button class="play-btn b-play">${ICON.play}<div>${d.tutorialDone ? 'PLAY' : 'START TRAINING'}<small>${d.tutorialDone ? (nextMap ? 'NEXT: ' + esc(nextMap.name.toUpperCase()) : 'CAMPAIGN') : 'LEARN TO BHOP IN 2 MINUTES'}</small></div></button>
-            <div class="mode-grid">
-              <button class="mode-card b-campaign" style="--mc:#36e2ff">${ICON.target.replace('<svg', '<svg class="ico"')}<h3>CAMPAIGN</h3><div class="meta">${this.totalStars()} / 48 ★</div></button>
-              <button class="mode-card b-surf" style="--mc:#ff3df0">${ICON.wave.replace('<svg', '<svg class="ico"')}<h3>SURF</h3><div class="meta">${SURF_MAPS.filter(m => (d.maps[m.id] || {}).completions).length} / ${SURF_MAPS.length} cleared</div></button>
-              <button class="mode-card b-endless" style="--mc:#3dff8b">${ICON.infinity.replace('<svg', '<svg class="ico"')}<h3>ENDLESS</h3><div class="meta">BEST ${formatNumber(d.endless.best)} m</div></button>
-              <button class="mode-card b-daily" style="--mc:#ffcc33">${ICON.calendar.replace('<svg', '<svg class="ico"')}<h3>DAILY RUN</h3><div class="meta">${dd.rewarded ? 'BEST ' + formatTime(dd.best) : '+500 BONUS'}</div></button>
+      <div class="screen home home4">
+        <div class="h4-shade"></div>
+        <header class="h4-top">
+          <div class="h4-logo">AIR<span>STRAFE</span></div>
+          <div class="spacer"></div>
+          <button class="h4-pill coins-chip" data-nav="shop"><span class="coin-ico"></span><b class="coin-val">${formatNumber(d.coins)}</b><i>+</i></button>
+          <button class="h4-pill keys-chip" data-nav="packs">${KEY_ICO}<b class="key-val">${Store.keys}</b><i>+</i></button>
+          <div class="h4-level" title="${r.name}"><b>${d.level}</b><span><em style="color:${r.color}">${r.name}</em><i><u style="width:${pct}%"></u></i></span></div>
+          <button class="h4-icon b-settings" title="Settings">${ICON.gear}</button>
+        </header>
+
+        <section class="h4-map">
+          ${training ? `
+            <div class="h4-tier" style="--tc:#2bb673">FIRST TIME?</div>
+            <div class="h4-name solo">TRAINING</div>
+            <div class="h4-info">Learn to bunny hop in about 2 minutes</div>
+            <button class="h4-play b-play">${ICON.play}<span>START</span></button>
+            <div class="h4-subs"><button class="h4-sub b-maps">${ICON.grid}MAPS</button><button class="h4-sub b-skip">SKIP</button></div>
+          ` : `
+            <div class="h4-tier" style="--tc:${tier.color}">${isSurf ? 'SURF' : `TIER ${tier.id} · ${tier.name}`}</div>
+            <div class="h4-switch">
+              <button class="h4-arrow b-prev" ${list.length < 2 ? 'disabled' : ''} aria-label="Previous map">${ICON.back}</button>
+              <div class="h4-name"><span>${esc(map.name)}</span><small>MAP ${idx + 1} / ${list.length}</small></div>
+              <button class="h4-arrow next b-next" ${list.length < 2 ? 'disabled' : ''} aria-label="Next map">${ICON.back}</button>
             </div>
-            <button class="mission-strip b-missions">${ICON.list}<span>DAILY MISSIONS <b>${misDone}/3</b></span>${claimable ? `<em class="claim-pill">CLAIM ${claimable}</em>` : '<em class="muted">resets ' + timeLeft(untilMidnight()) + '</em>'}</button>
-          </section>
-          <section class="home-center">
-            ${ei ? `<div class="showcase-tag"><div class="rar" style="color:${ei.rarity.color}">${ei.rarity.name}</div><div class="nm">${esc(ei.skinName)}</div><div class="wp">${esc(ei.weaponName)}</div>
-              <div class="showcase-actions"><button class="btn small b-loadout">${ICON.knife} LOADOUT</button><button class="btn small ghost b-insp">${ICON.eye} INSPECT</button></div></div>` : ''}
-          </section>
-          <section class="home-right">
-            <button class="offer deal b-deal" style="--rc:${fi.rarity.color}">
-              <div class="offer-head"><span class="tagline">DEAL OF THE DAY</span><span class="timer" data-until="${Date.now() + untilMidnight()}">${timeLeft(untilMidnight())}</span></div>
-              <div class="deal-body">
-                <div class="deal-art">${itemSVG(fi.weapon, skinSwatchURL(fi.skin), ++uid)}<span class="off">-${f.off}%</span></div>
-                <div class="deal-info"><div class="rar" style="color:${fi.rarity.color}">${fi.rarity.name}</div><div class="nm">${esc(fi.skinName)}</div><div class="wp">${esc(fi.weaponName)}</div>
-                <div class="prices">${f.bought ? '<b class="owned">OWNED</b>' : `<s>${formatNumber(f.base)}</s>${priceTag(f.price)}`}</div></div>
-              </div>
-            </button>
-            <div class="offer chests">
-              <div class="offer-head"><span class="tagline">CHESTS</span><span class="muted small">Win runs to earn chests</span></div>
-              <div class="chest-row">${chests.map((c, i) => this.chestSlot(c, i)).join('')}</div>
+            <div class="h4-info"><span class="h4-stars">${'★'.repeat(medal)}<em>${'★'.repeat(3 - medal)}</em></span><span>${rec.best ? 'BEST ' + formatTime(rec.best) : 'NOT CLEARED YET'}</span></div>
+            <button class="h4-play b-play">${ICON.play}<span>PLAY</span></button>
+            <div class="h4-subs">
+              <button class="h4-sub b-maps">${ICON.grid}ALL MAPS</button>
+              <button class="h4-sub b-daily">${ICON.calendar}DAILY</button>
+              <button class="h4-sub b-endless">${ICON.infinity}ENDLESS</button>
+            </div>`}
+        </section>
+
+        <section class="h4-right">
+          <button class="h4-card h4-deal b-deal" style="--rc:${fi.rarity.color}">
+            <div class="h4-cap"><b>DEAL OF THE DAY</b><span class="timer" data-until="${Date.now() + untilMidnight()}">${timeLeft(untilMidnight())}</span></div>
+            <div class="art">${itemSVG(fi.weapon, skinSwatchURL(fi.skin), ++uid)}${f.bought ? '' : `<span class="h4-off">-${f.off}%</span>`}</div>
+            <div class="row">
+              <div><div class="rar" style="color:${fi.rarity.color}">${fi.rarity.name}</div><div class="nm">${esc(fi.skinName)}</div><div class="wp">${esc(fi.weaponName)}</div></div>
+              <div class="pr">${f.bought ? '<b class="owned">OWNED</b>' : `<s>${formatNumber(f.base)}</s>${priceTag(f.price)}`}</div>
             </div>
-            <div class="offer-row">
-              <button class="offer mini b-free ${freeReady ? 'ready' : ''}">${crateSVG('#4ade80', 'fc' + (++uid))}<div><div class="tagline">SUPPLY DROP</div><b>${freeReady ? 'FREE NOW' : timeLeft(Economy.freeCrateRemaining())}</b></div></button>
-              <button class="offer mini b-pass ${Store.passClaimable() ? 'ready' : ''}"><div class="pass-ring" style="--p:${Store.passProgress() * 100}%"><span>${passTier}</span></div><div><div class="tagline">HOP PASS</div><b>${Store.passClaimable() ? 'CLAIM ' + Store.passClaimable() : esc(nextReward.label)}</b></div></button>
-            </div>
-          </section>
-        </div>
+          </button>
+          <div class="h4-card h4-chests">
+            <div class="h4-cap"><b>CHESTS</b><span>${chests.some(Boolean) ? '' : 'Win runs to earn'}</span></div>
+            <div class="chest-row">${chests.map((c, i) => this.chestSlot(c, i)).join('')}</div>
+          </div>
+        </section>
+
+        <nav class="h4-dock">
+          <button class="h4-dbtn b-loadout" style="--dc:#7c5cff">${ICON.knife}<span>LOADOUT</span></button>
+          <button class="h4-dbtn b-shop" style="--dc:#ff8a1f">${ICON.gift}<span>SHOP</span>${badge(f.bought ? 0 : 1)}</button>
+          <button class="h4-dbtn b-crates" style="--dc:#2bb673">${ICON.crate}<span>CRATES</span>${badge((pend.freeCrate ? 1 : 0) + pend.tokens)}</button>
+          <button class="h4-dbtn b-pass" style="--dc:#2f7bff">${ICON.star}<span>HOP PASS</span>${badge(pend.pass)}</button>
+          <button class="h4-dbtn b-missions" style="--dc:#ff4d6d">${ICON.list}<span>MISSIONS</span>${badge(claimable)}</button>
+        </nav>
       </div>`);
-    this.bindTopbar();
+    this.on('[data-nav]', 'click', (e) => this.go(e.currentTarget.dataset.nav));
+    this.on('.b-settings', 'click', () => this.showSettings('menu'));
+    const cycle = (dir) => {
+      if (list.length < 2) return;
+      const i = (idx + dir + list.length) % list.length;
+      Save.data.menuMap = list[i].id;
+      Save.save();
+      Audio.uiClick && Audio.uiClick();
+      this.root.querySelector('.home4').classList.add('swap');
+      setTimeout(() => this.showMenu(), 120);
+    };
+    this.on('.b-prev', 'click', () => cycle(-1));
+    this.on('.b-next', 'click', () => cycle(1));
     this.on('.b-play', 'click', () => {
-      if (!Save.data.tutorialDone) this.startMode({ type: 'tutorial', id: 'tutorial' });
-      else if (nextMap) this.startMode({ type: 'campaign', id: nextMap.id });
-      else this.showMaps('campaign');
+      if (training) this.startMode({ type: 'tutorial', id: 'tutorial' });
+      else this.startMode({ type: isSurf ? 'surf' : 'campaign', id: map.id });
     });
-    this.on('.b-campaign', 'click', () => this.showMaps('campaign'));
-    this.on('.b-surf', 'click', () => this.showMaps('surf'));
-    this.on('.b-endless', 'click', () => this.startMode({ type: 'endless', id: 'endless' }));
+    this.on('.b-skip', 'click', () => { Save.data.tutorialDone = true; Save.save(true); this.showMenu(); });
+    this.on('.b-maps', 'click', () => this.showMaps(isSurf ? 'surf' : 'campaign'));
     this.on('.b-daily', 'click', () => this.startMode({ type: 'daily', id: 'daily' }));
+    this.on('.b-endless', 'click', () => this.startMode({ type: 'endless', id: 'endless' }));
     this.on('.b-loadout', 'click', () => this.showLoadout());
-    this.on('.b-insp', 'click', () => { this.game.viewmodel.inspect(); Audio.drawSound(); });
+    this.on('.b-shop', 'click', () => this.showShop('featured'));
+    this.on('.b-crates', 'click', () => this.showCrates());
+    this.on('.b-pass', 'click', () => this.showPass());
     this.on('.b-missions', 'click', () => this.showMissions());
     this.on('.b-deal', 'click', () => this.showShop('featured'));
-    this.on('.b-free', 'click', () => this.showCrates());
-    this.on('.b-pass', 'click', () => this.showPass());
     this.bindChests();
     this.startTimers();
   };
 
-  P.compact = function () { return window.innerWidth < 900 || window.innerHeight < 520; };
+  P.compact = function () { return document.body.classList.contains('compact'); };
 
   P.chestSlot = function (c, i) {
     if (!c) return `<div class="chest-slot empty"><span>EMPTY</span></div>`;
@@ -258,7 +310,7 @@ export function installStoreUI(UI) {
           <button class="btn ghost b-close">CLOSE</button>
         </div>
       </div>`;
-    document.getElementById('app').appendChild(wrap);
+    document.getElementById('overlay').appendChild(wrap);
     const close = () => wrap.remove();
     wrap.querySelector('.b-close').addEventListener('click', close);
     const open = (skipNow) => {
@@ -295,7 +347,7 @@ export function installStoreUI(UI) {
           <button class="btn gold b-collect">COLLECT</button>
         </div>
       </div>`;
-    document.getElementById('app').appendChild(wrap);
+    document.getElementById('overlay').appendChild(wrap);
     Audio.reveal(Math.max(2, best));
     if (best >= 4) SDK.happytime();
     if (items.length === 1) { this.game.showViewmodelInMenu = true; this.previewItem(items[0].item); }
@@ -466,6 +518,7 @@ export function installStoreUI(UI) {
     const prevScreen = this.screen;
     this.game.showViewmodelInMenu = true;
     this.game.viewmodel.setShowcase(true);
+    this.game.viewmodel.showNdc.set(0.18, 0.1);
     this.previewItem(item);
     const wrap = document.createElement('div');
     wrap.className = 'preview-wrap';
@@ -474,7 +527,7 @@ export function installStoreUI(UI) {
       <h2>${esc(i.skinName)}</h2><div class="wp">${esc(i.weaponName)}</div>
       <div class="actions"><button class="btn b-spin">${ICON.refresh} SPIN</button><button class="btn b-insp">${ICON.eye} INSPECT</button><button class="btn ghost b-back">${ICON.back} BACK</button></div>
     </div>`;
-    document.getElementById('app').appendChild(wrap);
+    document.getElementById('overlay').appendChild(wrap);
     this.root.classList.add('dimmed');
     wrap.querySelector('.b-spin').addEventListener('click', () => { this.game.viewmodel.spin(); Audio.trick(1); });
     wrap.querySelector('.b-insp').addEventListener('click', () => { this.game.viewmodel.inspect(); Audio.drawSound(); });
@@ -484,6 +537,7 @@ export function installStoreUI(UI) {
       this._equipKey = null;
       this.restoreEquip();
       this.game.showViewmodelInMenu = prevScreen === 'menu';
+      if (prevScreen === 'menu') this.game.viewmodel.setShowcase(false);
     });
   };
 
@@ -554,6 +608,67 @@ export function installStoreUI(UI) {
     const track = this.q('.pass-track');
     const cur = track && track.children[Math.max(0, tier - 2)];
     if (cur) track.scrollLeft = cur.offsetLeft - 20;
+  };
+
+  // ------------------------------------------------------------ pause
+  P.showPause = function () {
+    this.screen = 'pause';
+    const g = this.game;
+    const run = g.run, d = g.data;
+    const t = run.timer === 'running' ? formatTime((g.tick - run.startTick) * 10) : '--:--.---';
+    const L = (c) => this.input.label(c);
+    const cps = d.checkpoints ? d.checkpoints.length - 1 : 0;
+    const md = d.medals;
+    const rec = Save.data.maps[d.id];
+    const modeName = { campaign: 'CAMPAIGN', surf: 'SURF', tutorial: 'TRAINING', daily: 'DAILY RUN', endless: 'ENDLESS' }[(this.currentMode || {}).type] || '';
+    this.html(`
+      <div class="pause-screen">
+        <section class="pause-left">
+          <div class="pause-map">${esc(modeName)} <b>${esc(d.name)}</b></div>
+          <div class="pause-title">PAUSED</div>
+          <div class="pause-actions">
+            <button class="btn primary b-resume"><span>${ICON.play} RESUME</span>${this.touchMode ? '' : '<span class="kbd">CLICK</span>'}</button>
+            <button class="btn b-restart"><span>${ICON.refresh} RESTART RUN</span>${this.touchMode ? '' : `<span class="kbd">${L('KeyR')}</span>`}</button>
+            ${run.cp > 0 && !g.endless ? `<button class="btn b-cp"><span>${ICON.flag} LAST CHECKPOINT</span>${this.touchMode ? '' : `<span class="kbd">${L('KeyC')}</span>`}</button>` : ''}
+            <button class="btn b-set"><span>${ICON.gear} SETTINGS</span></button>
+            <button class="btn ghost b-quit"><span>${ICON.home} EXIT TO LOBBY</span></button>
+          </div>
+        </section>
+        <section class="pause-right">
+          <div class="panel pause-card">
+            <h4>CURRENT RUN</h4>
+            <div class="pause-stats">
+              <div class="stat"><div class="k">${g.endless ? 'Distance' : 'Time'}</div><div class="v">${g.endless ? g.endless.meters + ' m' : t}</div></div>
+              <div class="stat"><div class="k">Top speed</div><div class="v">${Math.round(run.maxSpeed)}</div></div>
+              <div class="stat"><div class="k">Jumps</div><div class="v">${run.jumps}</div></div>
+              <div class="stat"><div class="k">Checkpoint</div><div class="v">${run.cp} / ${Math.max(0, cps)}</div></div>
+              <div class="stat"><div class="k">Best streak</div><div class="v">${run.bestStreak}</div></div>
+              <div class="stat"><div class="k">Chips</div><div class="v">${run.coins}</div></div>
+            </div>
+            ${md ? `<div class="pause-medals">${[1, 2, 3, 4].map(k => `<span class="medal-target"><span class="medal m${k}"></span>${formatTime(md[['', 'bronze', 'silver', 'gold', 'author'][k]])}</span>`).join('')}</div>` : ''}
+            ${rec && rec.best != null ? `<div class="muted small" style="margin-top:8px">PERSONAL BEST <b style="color:#fff">${formatTime(rec.best)}</b></div>` : ''}
+          </div>
+          <div class="panel pause-card">
+            <h4>CONTROLS</h4>
+            ${this.touchMode ? `<div class="pause-keys">
+              <span><span class="kbd">LEFT</span></span><span>Drag to move · steer while in the air</span>
+              <span><span class="kbd">JUMP</span></span><span>Hold to bunny hop · drag it to look</span>
+              <span><span class="kbd">RIGHT</span></span><span>Drag to look around</span>
+              <span><span class="kbd">SLASH</span> <span class="kbd">STAB</span> <span class="kbd">SPIN</span></span><span>Knife combat and routines</span>
+            </div>` : `<div class="pause-keys">
+              <span><span class="kbd">${L('KeyW')}</span><span class="kbd">${L('KeyA')}</span><span class="kbd">${L('KeyS')}</span><span class="kbd">${L('KeyD')}</span></span><span>Move · air strafe with ${L('KeyA')}/${L('KeyD')} + mouse</span>
+              <span><span class="kbd">SPACE</span></span><span>Hold to bunny hop</span>
+              <span><span class="kbd">LMB</span> <span class="kbd">RMB</span></span><span>Slash combo · lunge stab</span>
+              <span><span class="kbd">Q</span> <span class="kbd">F</span></span><span>Knife routine · inspect</span>`}
+            </div>
+          </div>
+        </section>
+      </div>`);
+    this.on('.b-resume', 'click', () => this.resume());
+    this.on('.b-restart', 'click', () => { g.restartRun(); this.resume(); });
+    this.on('.b-cp', 'click', () => { g.respawn('manual'); this.resume(); });
+    this.on('.b-set', 'click', () => this.showSettings('pause'));
+    this.on('.b-quit', 'click', () => this.showMenu());
   };
 
   // ------------------------------------------------------------ crates (keys + tokens)

@@ -64,6 +64,7 @@ export class Game {
     this.ghost = new GhostRunner(this.scene);
     this.recorder = new GhostRecorder();
     this.viewmodel = new ViewModel(this.renderer);
+    this.viewmodel.onBeat = () => { Audio.clink(); Audio.trick(0); };
     this.speedLines = new SpeedLines();
     this.viewmodel.camera.add(this.speedLines.mesh);
     this.applyQuality();
@@ -106,6 +107,7 @@ export class Game {
     this.quality = q;
     const dpr = window.devicePixelRatio || 1;
     const pr = { low: Math.min(dpr, 1) * 0.85, medium: Math.min(dpr, 1.25), high: Math.min(dpr, 1.6), ultra: Math.min(dpr, 2) }[q];
+    this.basePR = pr;
     this.renderer.setPixelRatio(pr);
     this.renderer.shadowMap.enabled = q !== 'low';
     const sm = { low: 512, medium: 1024, high: 2048, ultra: 4096 }[q];
@@ -276,12 +278,12 @@ export class Game {
     let [mdx, mdy] = inp.consumeMouse();
     if (this.state === 'menu') {
       this.updateMenuCamera(dt);
-      mdx = Math.sin(this.time * 0.7) * 2; mdy = Math.cos(this.time * 0.5) * 1;
+      mdx = Math.sin(this.time * 0.7) * 1.2; mdy = Math.cos(this.time * 0.5) * 0.6;
       this.menuTrickT = (this.menuTrickT || 0) + dt;
-      if (this.showViewmodelInMenu && this.menuTrickT > 3.2 && !this.viewmodel.isBusy()) {
+      if (this.showViewmodelInMenu && this.menuTrickT > 7 && !this.viewmodel.isBusy()) {
         this.menuTrickT = 0;
-        if (Math.random() < 0.25) this.viewmodel.inspect();
-        else this.viewmodel.trick(Math.floor(Math.random() * 3));
+        if (Math.random() < 0.3) this.viewmodel.inspect();
+        else this.viewmodel.trick(1 + Math.floor(Math.random() * 2));
       }
     }
     if (playing) {
@@ -388,21 +390,24 @@ export class Game {
   }
 
   render() {
-    const vmFov = Save.s.viewmodelFov;
+    const menu = this.state === 'menu';
+    const vmFov = menu ? Math.round((Save.s.viewmodelFov + (44 - Save.s.viewmodelFov) * this.viewmodel.showcase) * 10) / 10 : Save.s.viewmodelFov;
+    const worldScene = this.scene;
+    const worldCam = this.camera;
     if (this.viewmodel.camera.aspect !== this.aspect || this.viewmodel.camera.fov !== vmFov) {
       this.viewmodel.camera.aspect = this.aspect;
       this.viewmodel.camera.fov = vmFov;
       this.viewmodel.camera.updateProjectionMatrix();
     }
     if (this.composer) {
-      this.renderPass.scene = this.scene;
-      this.renderPass.camera = this.camera;
+      this.renderPass.scene = worldScene;
+      this.renderPass.camera = worldCam;
       this.vmPass.enabled = this.viewmodel.visible;
       this.composer.render();
     } else {
       const r = this.renderer;
       r.autoClear = true;
-      r.render(this.scene, this.camera);
+      r.render(worldScene, worldCam);
       if (this.viewmodel.visible) {
         r.autoClear = false;
         r.clearDepth();
@@ -488,10 +493,26 @@ export class Game {
     let { forward, side } = inp.moveAxes();
     const dYaw = p.yaw - this.lastYaw;
     this.lastYaw = p.yaw;
-    // touch assist: auto-strafe towards the turn direction while airborne
-    if (inp.touch.active && s.autoStrafeTouch && !p.onGround && Math.abs(dYaw) > 0.0004 && Math.abs(side) < 0.3) {
-      side = dYaw > 0 ? -1 : 1;
-      if (forward > 0) forward = 0;
+    // touch air-steer: in the air the flight curves toward where you look (or
+    // push the stick), keeping speed and gaining a little like a good strafe.
+    if (inp.touch.active && s.autoStrafeTouch && !p.onGround && !this.findLadder()) {
+      const hs = Math.hypot(p.velocity[0], p.velocity[2]);
+      if (hs > 120) {
+        const mx = inp.touch.moveX, my = inp.touch.moveY;
+        const want = Math.hypot(mx, my) > 0.3 ? p.yaw + Math.atan2(-mx, -my) : p.yaw;
+        const velYaw = Math.atan2(-p.velocity[0], -p.velocity[2]);
+        let diff = want - velYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const maxTurn = 4.2 * DT;
+        const turn = clamp(diff, -maxTurn, maxTurn);
+        const ny = velYaw + turn;
+        const ns = hs + (Math.abs(diff) < 2.6 ? Math.abs(turn) * 18 : 0);
+        p.velocity[0] = -Math.sin(ny) * ns;
+        p.velocity[2] = -Math.cos(ny) * ns;
+        forward = 0; side = 0;
+        if (Math.abs(turn) > 1e-4) { run.turnTicks++; run.syncTicks++; }
+      }
     }
     const cmd = { forward, side, jump: inp.jumpHeld(), autoHop: s.autoHop, ladder: this.findLadder() };
     const preSpeed = p.horizontalSpeed();
@@ -910,42 +931,36 @@ export class Game {
     return list[i + 1] || null;
   }
 
-  // Background scene for the main menu: slow fly-by of a map.
-  setupMenuScene(mapId = 'b03') {
+  // Main menu backdrop: the selected map, seen from its spawn like in-game,
+  // with the equipped knife in hand.
+  setupMenuScene(mapId) {
     const def = findMap(mapId) || MAPS[0];
-    const data = buildCourse(def);
-    this.setLevel(data);
-    this.data = data;
+    if (!this.data || this.data.id !== def.id || this.mode) {
+      const data = buildCourse(def);
+      this.setLevel(data);
+      this.data = data;
+    }
+    this.endless = null;
     this.mode = null;
-    this.menuPath = data.path;
-    this.menuT = 0;
     this.state = 'menu';
     this.ghost.stop();
+    const sp = this.data.spawn;
+    this.player.reset(sp.pos, sp.yaw);
+    this.prevOrigin = this.player.origin.slice();
+    this.menuYaw = sp.yaw;
+    this.menuT = 0;
   }
 
   updateMenuCamera(dt) {
-    if (!this.menuPath || this.menuPath.length < 3) return;
-    this.menuT += dt * 0.28;
-    const path = this.menuPath;
-    const n = path.length;
-    const f = this.menuT % (n - 2);
-    const i = Math.floor(f), k = f - i;
-    const a = path[i], b = path[i + 1];
-    const x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k, z = a[2] + (b[2] - a[2]) * k;
-    let fx = b[0] - a[0], fz = b[2] - a[2];
-    const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
-    // camera trails behind and to the side of the course, looking ahead
-    const rx = -fz, rz = fx;
-    const cx = x - fx * 260 + rx * 200, cz = z - fz * 260 + rz * 200, cy = y + 150;
-    this.player.origin = [cx, cy - EYE_HEIGHT, cz];
-    this.prevOrigin = this.player.origin.slice();
-    const c = path[Math.min(n - 1, i + 4)];
-    const dx = c[0] - cx, dz = c[2] - cz, dy = c[1] - cy;
-    const targetYaw = Math.atan2(-dx, -dz);
-    let dyaw = targetYaw - this.player.yaw;
-    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
-    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-    this.player.yaw += dyaw * Math.min(1, dt * 1.2);
-    this.player.pitch = damp(this.player.pitch, Math.atan2(dy, Math.hypot(dx, dz)), 1.5, dt);
+    this.menuT = (this.menuT || 0) + dt;
+    const t = this.menuT;
+    // slow idle look-around, like a player waiting at spawn
+    this.player.yaw = (this.menuYaw || 0) + Math.sin(t * 0.21) * 0.09 + Math.sin(t * 0.07) * 0.05;
+    this.player.pitch = -0.06 + Math.sin(t * 0.29) * 0.02;
+  }
+
+  precompile() {
+    this.renderer.compile(this.scene, this.camera);
+    this.renderer.compile(this.viewmodel.scene, this.viewmodel.camera);
   }
 }

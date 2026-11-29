@@ -33,6 +33,8 @@ export const ICON = {
   phone: s('<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'),
   user: s('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'),
   trash: s('<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/>'),
+  grid: s('<rect x="3.5" y="3.5" width="7" height="7"/><rect x="13.5" y="3.5" width="7" height="7"/><rect x="3.5" y="13.5" width="7" height="7"/><rect x="13.5" y="13.5" width="7" height="7"/>'),
+  arrow: s('<path d="M4 12h15M13 6l6 6-6 6"/>', '0 0 24 24').replace('stroke-width="2"', 'stroke-width="2.6"'),
   core: s('<path d="M12 2l8 5v10l-8 5-8-5V7z"/><path d="M12 8l4 2.5v4L12 17l-4-2.5v-4z" fill="currentColor"/>'),
 };
 

@@ -150,7 +150,7 @@ export function devGrid(key, base = '#e8833a', line = '#ffffff', opts = {}) {
   }, { normalStrength: 3 });
   // stamp dimension labels like an editor grid
   const ctx = res.canvas.getContext('2d');
-  ctx.font = 'bold 30px Rajdhani, Arial, sans-serif';
+  ctx.font = 'bold 30px "Barlow Condensed", Arial, sans-serif';
   ctx.fillStyle = `rgba(${lr},${lg},${lb},0.55)`;
   for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) {
     ctx.fillText(opts.label || '128', tx * 256 + 16, ty * 256 + 40);
@@ -455,7 +455,7 @@ export function labelTexture(text, color = '#ffffff', glow = '#00e5ff', w = 1024
   const c = canvas(w, h);
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, w, h);
-  ctx.font = `900 ${Math.floor(h * 0.62)}px Orbitron, Rajdhani, Arial, sans-serif`;
+  ctx.font = `800 ${Math.floor(h * 0.7)}px "Barlow Condensed", Arial, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = glow;

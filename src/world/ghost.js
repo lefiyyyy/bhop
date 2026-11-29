@@ -89,7 +89,7 @@ export class GhostRunner {
     const c = document.createElement('canvas');
     c.width = 256; c.height = 64;
     const ctx = c.getContext('2d');
-    ctx.font = '700 40px Rajdhani, Arial';
+    ctx.font = '700 40px "Barlow Condensed", Arial';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#7df9ff';
     ctx.shadowColor = '#00c8ff'; ctx.shadowBlur = 12;
