@@ -348,6 +348,7 @@ export class UI {
       <div class="click-overlay">
         <div class="map-title">${esc(d.name)}</div>
         <div class="big">CLICK TO PLAY</div>
+        ${this.input.fallback ? '<div class="muted">Free-look mode: move the mouse to look, press P or ESC to pause</div>' : ''}
         <div class="keys-hint">
           <span><span class="kbd">${L('KeyW')}</span><span class="kbd">${L('KeyA')}</span><span class="kbd">${L('KeyS')}</span><span class="kbd">${L('KeyD')}</span> Move</span>
           <span><span class="kbd">SPACE</span> Hold to bunny hop</span>
@@ -646,8 +647,15 @@ export class UI {
       this.showLoadout();
     });
     this.on('.b-inspect', 'click', () => this.game.viewmodel.inspect());
-    this.on('.b-scrap', 'click', () => {
-      if (!confirm(`Scrap ${si.skinName} ${si.weaponName} for ${si.rarity.scrap} credits?`)) return;
+    this.on('.b-scrap', 'click', (e) => {
+      const btn = e.currentTarget;
+      if (!btn.dataset.armed) {
+        btn.dataset.armed = '1';
+        btn.innerHTML = `CONFIRM SCRAP +${si.rarity.scrap}`;
+        btn.classList.add('danger');
+        setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.innerHTML = `${ICON.trash} SCRAP +${si.rarity.scrap}`; btn.classList.remove('danger'); } }, 3000);
+        return;
+      }
       const v = Economy.scrap(sel.uid);
       if (v) { this.toast(`Scrapped for +${v}`, 'gold'); this.selectedUid = null; this.showLoadout(); }
     });
@@ -945,8 +953,16 @@ export class UI {
       this.showSettings(from);
     });
     this.on('[data-color]', 'click', (e) => { s.crosshairColor = e.currentTarget.dataset.color; this.applySettings(); this.showSettings(from); });
-    this.on('.b-reset', 'click', () => {
-      if (confirm('Reset ALL progress? This cannot be undone.')) { Save.reset(); location.reload(); }
+    this.on('.b-reset', 'click', (e) => {
+      const btn = e.currentTarget;
+      if (!btn.dataset.armed) {
+        btn.dataset.armed = '1';
+        btn.textContent = 'CLICK AGAIN TO ERASE';
+        setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.innerHTML = `${ICON.trash} RESET`; } }, 3000);
+        return;
+      }
+      Save.reset();
+      location.reload();
     });
     this.on('.b-defaults', 'click', () => { Save.data.settings = { ...DEFAULT_SETTINGS }; this.applySettings(true); this.showSettings(from); });
   }

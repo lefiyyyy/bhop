@@ -411,7 +411,7 @@ export class Game {
     if (inp.hit('KeyF')) this.viewmodel.inspect();
     if (inp.hit('KeyR')) { this.restartRun(); Audio.respawn(); }
     if (inp.hit('KeyC') && this.run.cp > 0) this.respawn('manual');
-    if (inp.hit('KeyP') || inp.hit('Tab')) this.ui.pause();
+    if (inp.hit('KeyP') || inp.hit('Tab') || (inp.fallback && inp.hit('Escape'))) this.ui.pause();
   }
 
   // ---------------------------------------------------------------- physics tick

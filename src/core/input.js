@@ -64,6 +64,7 @@ export class Input {
       this.lockListeners.forEach(fn => fn(this.locked));
     });
     document.addEventListener('pointerlockerror', () => {
+      if (this._lockRefused()) return;
       this.lockListeners.forEach(fn => fn(false, true));
     });
 
@@ -94,22 +95,45 @@ export class Input {
 
   onLockChange(fn) { this.lockListeners.add(fn); }
 
+  // Pointer lock can be refused (sandboxed frames, some app views). In that case
+  // switch to "free look": mouse movement still steers, the cursor stays visible.
+  _lockRefused() {
+    if (performance.now() - this.lastLockExit < 1600) return false; // normal cooldown after Esc
+    if (!this.fallback) {
+      this.fallback = true;
+      console.info('[input] pointer lock unavailable, using free-look mode');
+    }
+    this._setFallbackLocked(true);
+    return true;
+  }
+
+  _setFallbackLocked(v) {
+    if (this.locked === v) return;
+    this.locked = v;
+    if (!v) this.lastLockExit = 0;
+    this.lockListeners.forEach(fn => fn(v));
+  }
+
   requestLock() {
     if (this.locked) return Promise.resolve(true);
+    if (this.fallback || !this.canvas.requestPointerLock) {
+      this.fallback = true;
+      this._setFallbackLocked(true);
+      return Promise.resolve(true);
+    }
     try {
       const r = this.canvas.requestPointerLock({ unadjustedMovement: false });
-      if (r && r.catch) return r.then(() => true).catch(() => {
-        try { const r2 = this.canvas.requestPointerLock(); if (r2 && r2.catch) r2.catch(() => {}); } catch (e) { /* ignore */ }
-        return false;
-      });
+      if (r && r.then) {
+        return r.then(() => true).catch(() => (this._lockRefused() ? true : false));
+      }
       return Promise.resolve(true);
     } catch (e) {
-      try { this.canvas.requestPointerLock(); } catch (e2) { /* ignore */ }
-      return Promise.resolve(false);
+      return Promise.resolve(this._lockRefused());
     }
   }
 
   exitLock() {
+    if (this.fallback) { this._setFallbackLocked(false); return; }
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
