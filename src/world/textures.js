@@ -476,3 +476,112 @@ export function clearTextureCache() {
   }
   cache.clear();
 }
+
+// ---------- downloaded CC0 photo textures (public/assets/tex) ----------
+const photoCache = new Map();
+let texLoader = null;
+export function photoTexture(key) {
+  if (photoCache.has(key)) return photoCache.get(key);
+  texLoader = texLoader || new THREE.TextureLoader();
+  const setup = (t, srgb) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = maxAniso;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const res = {
+    map: setup(texLoader.load(`assets/tex/${key}_c.jpg`), true),
+    normalMap: setup(texLoader.load(`assets/tex/${key}_n.jpg`), false),
+  };
+  photoCache.set(key, res);
+  return res;
+}
+
+// Designed bhop block top: solid colour, bevelled frame, inner line, centre mark.
+export function blockTopTexture(color = '#f08a24', edge = '#3a2208', glow = null) {
+  const k = `blocktop:${color}:${edge}:${glow}`;
+  if (cache.has(k)) return cache.get(k);
+  const S = 256;
+  const c = canvas(S, S);
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, S, S);
+  g.addColorStop(0, shadeHex(color, 1.12));
+  g.addColorStop(1, shadeHex(color, 0.9));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  // speckle
+  const rnd = mulberry32(7);
+  for (let i = 0; i < 1400; i++) {
+    ctx.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
+    ctx.fillRect(rnd() * S, rnd() * S, 2, 2);
+  }
+  // frame
+  ctx.lineWidth = 16;
+  ctx.strokeStyle = glow || edge;
+  ctx.strokeRect(8, 8, S - 16, S - 16);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.strokeRect(18, 18, S - 36, S - 36);
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(40, 40, S - 80, S - 80);
+  // centre mark
+  ctx.strokeStyle = glow || 'rgba(0,0,0,0.3)';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(S / 2, S / 2 - 22); ctx.lineTo(S / 2 + 22, S / 2); ctx.lineTo(S / 2, S / 2 + 22); ctx.lineTo(S / 2 - 22, S / 2); ctx.closePath(); ctx.stroke();
+  const map = finish(c, { repeat: false });
+  let emissiveMap = null;
+  if (glow) {
+    const e = canvas(S, S);
+    const ex = e.getContext('2d');
+    ex.fillStyle = '#000'; ex.fillRect(0, 0, S, S);
+    ex.lineWidth = 16; ex.strokeStyle = glow; ex.strokeRect(8, 8, S - 16, S - 16);
+    ex.lineWidth = 5; ex.beginPath(); ex.moveTo(S / 2, S / 2 - 22); ex.lineTo(S / 2 + 22, S / 2); ex.lineTo(S / 2, S / 2 + 22); ex.lineTo(S / 2 - 22, S / 2); ex.closePath(); ex.stroke();
+    emissiveMap = finish(e, { repeat: false });
+  }
+  const res = { map, emissiveMap };
+  cache.set(k, res);
+  return res;
+}
+
+export function blockSideTexture(color = '#f08a24', edge = '#3a2208') {
+  const k = `blockside:${color}:${edge}`;
+  if (cache.has(k)) return cache.get(k);
+  const c = canvas(256, 64);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = shadeHex(color, 0.72);
+  ctx.fillRect(0, 0, 256, 64);
+  ctx.fillStyle = edge;
+  ctx.fillRect(0, 0, 256, 8);
+  ctx.fillRect(0, 56, 256, 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.fillRect(0, 8, 256, 3);
+  const res = { map: finish(c) };
+  cache.set(k, res);
+  return res;
+}
+
+export function arrowDecal(color = '#ffffff') {
+  const k = `arrowdecal:${color}`;
+  if (cache.has(k)) return cache.get(k);
+  const c = canvas(256, 256);
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.85;
+  for (let i = 0; i < 2; i++) {
+    const y = 150 - i * 80;
+    ctx.beginPath();
+    ctx.moveTo(48, y + 40); ctx.lineTo(128, y - 30); ctx.lineTo(208, y + 40); ctx.lineTo(176, y + 40); ctx.lineTo(128, y); ctx.lineTo(80, y + 40);
+    ctx.closePath(); ctx.fill();
+  }
+  const t = finish(c, { repeat: false });
+  cache.set(k, t);
+  return t;
+}
+
+function shadeHex(hex, k) {
+  const [r, g, b] = hexToRgb(hex);
+  const f = (v) => Math.max(0, Math.min(255, Math.round(v * k)));
+  return `rgb(${f(r)},${f(g)},${f(b)})`;
+}

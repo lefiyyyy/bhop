@@ -414,7 +414,7 @@ export function makeSkinMaterials(skinId, part = 'knife') {
     roughness: s.rough ?? 0.3,
     clearcoat: s.clearcoat ?? 0.3,
     clearcoatRoughness: 0.1,
-    envMapIntensity: 0.85,
+    envMapIntensity: 0.55,
   });
   if (tex.emissive || s.glow) {
     blade.emissiveMap = tex.emissive || tex.map;

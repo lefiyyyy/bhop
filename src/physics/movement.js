@@ -92,6 +92,8 @@ export class Movement {
   tick(p, cmd, dt) {
     const P = this.params;
     p.events.length = 0;
+    if (p.ladderCooldown > 0) p.ladderCooldown--;
+    if (cmd.ladder && !(p.ladderCooldown > 0)) { this.ladderMove(p, cmd, dt); return; }
 
     // Half gravity before the move (Source StartGravity)
     const g = P.gravity * p.gravityScale;
@@ -164,6 +166,35 @@ export class Movement {
     this.checkVelocity(p);
 
     if (p.onGround) { p.groundTicks++; p.airTicks = 0; } else { p.airTicks++; p.groundTicks = 0; }
+  }
+
+  // Ladder movement: W + look up climbs, W + look down descends, jump pushes off.
+  ladderMove(p, cmd, dt) {
+    const L = cmd.ladder, n = L.normal;
+    const jumpNew = cmd.jump && !p.jumpHeldLast;
+    p.jumpHeldLast = cmd.jump;
+    p.onLadder = true;
+    if (jumpNew) {
+      p.velocity[0] = n[0] * 270; p.velocity[1] = 160; p.velocity[2] = n[2] * 270;
+      p.ladderCooldown = 30;
+      p.onGround = false;
+      p.onLadder = false;
+      p.events.push('jump');
+      this.tryPlayerMove(p, dt);
+      return;
+    }
+    let vy = 0;
+    if (cmd.forward !== 0) vy = cmd.forward * 210 * (p.pitch < -0.4 ? -1 : 1);
+    const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+    let vx = rx * cmd.side * 130, vz = rz * cmd.side * 130;
+    const dn = vx * n[0] + vz * n[2];
+    vx -= n[0] * dn; vz -= n[2] * dn;
+    vx -= n[0] * 30; vz -= n[2] * 30; // hug the ladder
+    if (vy > 0 && p.origin[1] > L.top - 40) { vx -= n[0] * 220; vz -= n[2] * 220; vy = Math.max(vy, 160); }
+    p.velocity[0] = vx; p.velocity[1] = vy; p.velocity[2] = vz;
+    this.tryPlayerMove(p, dt);
+    this.categorizePosition(p);
+    if (p.onGround && vy <= 0) p.velocity[1] = 0;
   }
 
   checkVelocity(p) {

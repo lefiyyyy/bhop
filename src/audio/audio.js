@@ -66,6 +66,34 @@ class AudioEngine {
       else this.ctx.resume().catch(() => {});
     });
     this._startWind();
+    this.loadSamples();
+    return true;
+  }
+
+  // CC0 sample bank (see public/assets/CREDITS.md). Synth fallbacks are used
+  // until a sample is decoded or when loading fails.
+  loadSamples() {
+    this.samples = {};
+    const names = ['step1', 'step2', 'step3', 'step4', 'step5', 'step6', 'land', 'land_heavy', 'pad', 'boost', 'checkpoint', 'finish', 'respawn', 'coin', 'core', 'ui_click', 'ui_hover', 'ui_back', 'error', 'purchase', 'reel', 'reveal', 'levelup', 'crumble'];
+    for (const n of names) {
+      fetch(`assets/sfx/${n}.mp3`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+        .then(b => this.ctx.decodeAudioData(b))
+        .then(buf => { this.samples[n] = buf; })
+        .catch(() => {});
+    }
+  }
+
+  sample(name, vol = 1, rate = 1, reverb = false) {
+    const buf = this.samples && this.samples[name];
+    if (!buf || !this.ctx) return false;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+    const g = this.ctx.createGain();
+    g.gain.value = vol;
+    src.connect(g); g.connect(this.sfxBus);
+    if (reverb) g.connect(this.reverbSend);
+    src.start();
     return true;
   }
 
@@ -146,6 +174,7 @@ class AudioEngine {
   // ---------- game sounds ----------
   footstep(surface = 'concrete', speed = 250) {
     if (!this.ctx) return;
+    if (this.sample('step' + (1 + Math.floor(Math.random() * 6)), clamp(speed / 300, 0.35, 1) * 0.55, 0.92 + Math.random() * 0.16)) return;
     const t = this.now;
     const v = clamp(speed / 300, 0.35, 1) * 0.32;
     const base = surface === 'metal' ? 2400 : surface === 'ice' ? 3200 : surface === 'sand' ? 900 : 1500;
@@ -165,6 +194,10 @@ class AudioEngine {
     if (!this.ctx) return;
     const t = this.now;
     const v = clamp(intensity, 0.15, 1);
+    if (this.sample(v > 0.7 ? 'land_heavy' : 'land', 0.25 + v * 0.45, 0.95 + Math.random() * 0.1)) {
+      this._osc('sine', 110, t, 0.1, 0.25 * v, null, { to: 45 });
+      return;
+    }
     this._osc('sine', 120, t, 0.12, 0.45 * v, null, { to: 40 });
     this._noise(t, 0.1, 0.3 * v, 'lowpass', surface === 'metal' ? 3000 : 1300, 0.8);
     if (surface === 'metal') this._osc('square', 220, t, 0.05, 0.03 * v, null, { to: 180 });
@@ -203,6 +236,7 @@ class AudioEngine {
   checkpoint() {
     if (!this.ctx) return;
     const t = this.now;
+    if (this.sample('checkpoint', 0.8, 1, true)) { this._osc('sine', 1568, t + 0.08, 0.4, 0.05, null, { reverb: true }); return; }
     [784, 988, 1175].forEach((f, i) => this._osc('triangle', f, t + i * 0.06, 0.35, 0.16, null, { reverb: true }));
     this._osc('sine', 1568, t + 0.18, 0.5, 0.08, null, { reverb: true });
   }
@@ -216,6 +250,7 @@ class AudioEngine {
 
   finish(gold) {
     if (!this.ctx) return;
+    this.sample('finish', 0.7, 1, true);
     const t = this.now;
     const notes = gold ? [523, 659, 784, 1047, 1319] : [523, 659, 784, 1047];
     notes.forEach((f, i) => {
@@ -234,12 +269,14 @@ class AudioEngine {
 
   respawn() {
     if (!this.ctx) return;
+    if (this.sample('respawn', 0.6)) return;
     const t = this.now;
     this._osc('sine', 300, t, 0.25, 0.12, null, { to: 900, reverb: true });
   }
 
   coin(pitch = 1) {
     if (!this.ctx) return;
+    if (this.sample('coin', 0.7, pitch * 1.1)) return;
     const t = this.now;
     this._osc('square', 1318 * pitch, t, 0.06, 0.05);
     this._osc('square', 1760 * pitch, t + 0.05, 0.18, 0.05, null, { reverb: true });
@@ -248,12 +285,14 @@ class AudioEngine {
   core() {
     if (!this.ctx) return;
     const t = this.now;
+    if (this.sample('core', 0.55, 1.2, true)) { [880, 1319].forEach((f, i) => this._osc('sine', f, t + i * 0.08, 0.6, 0.05, null, { reverb: true })); return; }
     [659, 880, 1109, 1319, 1760].forEach((f, i) => this._osc('sine', f, t + i * 0.05, 0.6, 0.09, null, { reverb: true }));
     this._noise(t, 0.6, 0.06, 'highpass', 6000, 0.5, null, { reverb: true });
   }
 
   boost() {
     if (!this.ctx) return;
+    if (this.sample('boost', 0.6, 1.1)) return;
     const t = this.now;
     this._osc('sawtooth', 120, t, 0.35, 0.12, null, { to: 600 });
     this._noise(t, 0.3, 0.2, 'bandpass', 800, 1, null, { to: 5000 });
@@ -261,6 +300,7 @@ class AudioEngine {
 
   pad() {
     if (!this.ctx) return;
+    if (this.sample('pad', 0.75)) return;
     const t = this.now;
     this._osc('sine', 180, t, 0.4, 0.3, null, { to: 720 });
     this._osc('square', 360, t, 0.25, 0.05, null, { to: 1440 });
@@ -268,6 +308,7 @@ class AudioEngine {
 
   crumble() {
     if (!this.ctx) return;
+    if (this.sample('crumble', 0.6, 0.8)) return;
     const t = this.now;
     this._noise(t, 0.4, 0.2, 'lowpass', 900, 0.7, null, { to: 200 });
     this._osc('sine', 70, t, 0.3, 0.2, null, { to: 35 });
@@ -297,11 +338,13 @@ class AudioEngine {
 
   uiHover() {
     if (!this.ctx) return;
+    if (this.sample('ui_hover', 0.35)) return;
     this._osc('sine', 1800, this.now, 0.035, 0.03);
   }
 
   uiClick() {
     if (!this.ctx) return;
+    if (this.sample('ui_click', 0.6)) return;
     const t = this.now;
     this._osc('triangle', 900, t, 0.05, 0.08);
     this._osc('sine', 1400, t + 0.02, 0.06, 0.05);
@@ -309,11 +352,13 @@ class AudioEngine {
 
   uiBack() {
     if (!this.ctx) return;
+    if (this.sample('ui_back', 0.6)) return;
     this._osc('triangle', 700, this.now, 0.07, 0.07, null, { to: 450 });
   }
 
   error() {
     if (!this.ctx) return;
+    if (this.sample('error', 0.6)) return;
     const t = this.now;
     this._osc('square', 200, t, 0.12, 0.05);
     this._osc('square', 150, t + 0.12, 0.15, 0.05);
@@ -321,17 +366,20 @@ class AudioEngine {
 
   purchase() {
     if (!this.ctx) return;
+    if (this.sample('purchase', 0.7)) return;
     const t = this.now;
     [1046, 1318, 1568].forEach((f, i) => this._osc('triangle', f, t + i * 0.05, 0.2, 0.08, null, { reverb: true }));
   }
 
   reelTick(p = 1) {
     if (!this.ctx) return;
+    if (this.sample('reel', 0.5, p)) return;
     this._osc('square', 1600 * p, this.now, 0.025, 0.05);
   }
 
   reveal(rarityIndex = 0) {
     if (!this.ctx) return;
+    this.sample('reveal', 0.5 + rarityIndex * 0.06, 0.9 + rarityIndex * 0.05, true);
     const t = this.now;
     const base = 392 * Math.pow(1.122, rarityIndex);
     const chord = [1, 1.25, 1.5, 2, 2.5];
@@ -345,6 +393,7 @@ class AudioEngine {
 
   levelUp() {
     if (!this.ctx) return;
+    this.sample('levelup', 0.7);
     const t = this.now;
     [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this._osc('square', f, t + i * 0.07, 0.25, 0.05, null, { reverb: true }));
   }

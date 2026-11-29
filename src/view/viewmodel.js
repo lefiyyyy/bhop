@@ -134,7 +134,7 @@ export class ViewModel {
     this.env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
     this.scene.environment = this.env;
-    this.key = new THREE.DirectionalLight(0xffffff, 2.2);
+    this.key = new THREE.DirectionalLight(0xffffff, 1.6);
     this.key.position.set(-3, 5, 4);
     this.scene.add(this.key);
     this.rim = new THREE.DirectionalLight(0x88aaff, 1.2);
@@ -174,7 +174,7 @@ export class ViewModel {
 
   setLighting(sunColor, intensity = 1) {
     this.key.color.set(sunColor);
-    this.key.intensity = 1.6 + intensity * 0.3;
+    this.key.intensity = 1.1 + intensity * 0.2;
   }
 
   equip(knifeType, knifeSkin, gloveSkin) {
@@ -195,7 +195,7 @@ export class ViewModel {
     this.handAnchor.add(this.knifeHolder);
     // base pose: hand lower right, blade pointing forward / up / slightly left,
     // blade face turned towards the viewer so the skin is visible.
-    const pos = new THREE.Vector3(8.5, -9.5, -21);
+    const pos = new THREE.Vector3(9.5, -10.5, -22);
     const Y = new THREE.Vector3(-0.55, 0.62, -0.58).normalize();
     const Z = pos.clone().negate().normalize(); // blade face looks at the camera
     Z.sub(Y.clone().multiplyScalar(Z.dot(Y))).normalize();
@@ -203,7 +203,7 @@ export class ViewModel {
     const m = new THREE.Matrix4().makeBasis(X, Y, Z);
     this.handAnchor.quaternion.setFromRotationMatrix(m);
     this.handAnchor.position.copy(pos);
-    this.handAnchor.scale.setScalar(0.85);
+    this.handAnchor.scale.setScalar(0.76);
     // roll the knife so the cutting edge faces down/left and the skin faces us
     k.group.rotation.y = Math.PI;
     this.knifeBaseRotY = Math.PI;

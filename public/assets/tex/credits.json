@@ -1,0 +1,116 @@
+[
+ {
+  "key": "concrete",
+  "asset": "Concrete034",
+  "source": "https://ambientcg.com/view?id=Concrete034",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "concrete2",
+  "asset": "Concrete046",
+  "source": "https://ambientcg.com/view?id=Concrete046",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "bricks",
+  "asset": "Bricks105",
+  "source": "https://ambientcg.com/view?id=Bricks105",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "sandbricks",
+  "asset": "Bricks084",
+  "source": "https://ambientcg.com/view?id=Bricks084",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "tiles",
+  "asset": "Tiles141",
+  "source": "https://ambientcg.com/view?id=Tiles141",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "sandtiles",
+  "asset": "Tiles144",
+  "source": "https://ambientcg.com/view?id=Tiles144",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "metal",
+  "asset": "MetalPlates006",
+  "source": "https://ambientcg.com/view?id=MetalPlates006",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "metal2",
+  "asset": "MetalPlates004",
+  "source": "https://ambientcg.com/view?id=MetalPlates004",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "wood",
+  "asset": "WoodFloor043",
+  "source": "https://ambientcg.com/view?id=WoodFloor043",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "planks",
+  "asset": "Planks037A",
+  "source": "https://ambientcg.com/view?id=Planks037A",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "plaster",
+  "asset": "PaintedPlaster017",
+  "source": "https://ambientcg.com/view?id=PaintedPlaster017",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "marble",
+  "asset": "Marble012",
+  "source": "https://ambientcg.com/view?id=Marble012",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "rock",
+  "asset": "Rock063",
+  "source": "https://ambientcg.com/view?id=Rock063",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "snow",
+  "asset": "Snow010A",
+  "source": "https://ambientcg.com/view?id=Snow010A",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "ice",
+  "asset": "Ice002",
+  "source": "https://ambientcg.com/view?id=Ice002",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "lava",
+  "asset": "Lava004",
+  "source": "https://ambientcg.com/view?id=Lava004",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "diamond",
+  "asset": "DiamondPlate006C",
+  "source": "https://ambientcg.com/view?id=DiamondPlate006C",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "corrugated",
+  "asset": "CorrugatedSteel005",
+  "source": "https://ambientcg.com/view?id=CorrugatedSteel005",
+  "license": "CC0 1.0 Universal (public domain)"
+ },
+ {
+  "key": "paving",
+  "asset": "PavingStones138",
+  "source": "https://ambientcg.com/view?id=PavingStones138",
+  "license": "CC0 1.0 Universal (public domain)"
+ }
+]

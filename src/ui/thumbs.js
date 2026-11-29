@@ -1,5 +1,5 @@
 // Painted map thumbnails (canvas 2D) in each theme's palette.
-import { THEMES } from '../world/themes.js';
+import { THEMES, STYLES } from '../world/themes.js';
 import { mulberry32, hashString } from '../core/rng.js';
 
 const cache = new Map();
@@ -10,9 +10,82 @@ function shade(hex, k) {
   return `rgb(${r | 0},${g | 0},${b | 0})`;
 }
 
-export function mapThumb(id, themeId, surf = false) {
-  const key = id + themeId;
+const WALL_TONE = { facility: '#9aa1a8', temple: '#c79a62', neon: '#1c1f33', castle: '#7a5246', glacier: '#9fc6e6', lab: '#b9c8b6', grid: '#8a939c', station: '#a9b2bd' };
+const LIQ = { water: '#1d6f9a', lava: '#ff5a1a', void: '#5a2aff', toxic: '#6aff2a' };
+
+// One-point-perspective corridor painting for the enclosed bhop maps.
+function archThumb(id, styleId) {
+  const st = STYLES[styleId], th = THEMES[st.base];
+  const W = 400, H = 180;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const rnd = mulberry32(hashString(id));
+  const vx = W * (0.42 + rnd() * 0.16), vy = H * 0.42;
+  const sky = ctx.createLinearGradient(0, 0, 0, vy);
+  sky.addColorStop(0, st.roof ? '#1a1f1a' : th.sky.top);
+  sky.addColorStop(1, st.roof ? '#2a332a' : th.sky.horizon);
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  const wall = WALL_TONE[styleId] || '#888';
+  const poly = (pts, fill) => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) ctx.lineTo(p[0], p[1]); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
+  // floor (liquid) and far wall
+  poly([[0, H], [W, H], [vx + 30, vy + 22], [vx - 30, vy + 22]], LIQ[st.liquid] || '#1d6f9a');
+  const fw = ctx.createLinearGradient(0, H * 0.5, 0, H);
+  fw.addColorStop(0, 'rgba(0,0,0,0)'); fw.addColorStop(1, 'rgba(0,0,0,0.45)');
+  ctx.fillStyle = fw; ctx.fillRect(0, H * 0.5, W, H * 0.5);
+  poly([[vx - 30, vy - 40], [vx + 30, vy - 40], [vx + 30, vy + 22], [vx - 30, vy + 22]], shade(wall, 0.8));
+  ctx.fillStyle = '#0b0b0b'; ctx.fillRect(vx - 12, vy - 10, 24, 32);
+  ctx.strokeStyle = st.trim; ctx.lineWidth = 1.5; ctx.strokeRect(vx - 12, vy - 10, 24, 32);
+  // side walls
+  poly([[0, 0], [vx - 30, vy - 40], [vx - 30, vy + 22], [0, H]], shade(wall, 1.0));
+  poly([[W, 0], [vx + 30, vy - 40], [vx + 30, vy + 22], [W, H]], shade(wall, 0.72));
+  if (st.roof) poly([[0, 0], [W, 0], [vx + 30, vy - 40], [vx - 30, vy - 40]], shade(wall, 0.45));
+  // pilasters, lamps, trim lines
+  for (let i = 0; i < 7; i++) {
+    const t = Math.pow(i / 7, 1.6);
+    for (const side of [-1, 1]) {
+      const x0 = side < 0 ? 0 : W, xe = side < 0 ? vx - 30 : vx + 30;
+      const x = x0 + (xe - x0) * t;
+      const yTop = 0 + (vy - 40) * t, yBot = H + (vy + 22 - H) * t;
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(x - 3 * (1 - t) - 1, yTop, 6 * (1 - t) + 2, yBot - yTop);
+      const ly = yTop + (yBot - yTop) * 0.35;
+      const g = ctx.createRadialGradient(x, ly, 0, x, ly, 22 * (1 - t) + 4);
+      g.addColorStop(0, st.lamp); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - 30, ly - 30, 60, 60);
+    }
+  }
+  ctx.strokeStyle = st.trim; ctx.lineWidth = 2; ctx.shadowColor = st.trim; ctx.shadowBlur = 8;
+  ctx.beginPath(); ctx.moveTo(0, H * 0.78); ctx.lineTo(vx - 30, vy + 14); ctx.moveTo(W, H * 0.78); ctx.lineTo(vx + 30, vy + 14); ctx.stroke();
+  ctx.shadowBlur = 0;
+  // blocks receding down the pit
+  const blocks = [];
+  for (let i = 0; i < 8; i++) {
+    const t = 1 - Math.pow(i / 8, 0.7);
+    const lat = Math.sin(i * 1.3 + rnd() * 2) * 0.35;
+    blocks.push({ t, lat });
+  }
+  blocks.sort((a, b) => a.t - b.t);
+  for (const b of blocks) {
+    const s = 6 + b.t * 46;
+    const x = vx + (b.lat * W * 0.6) * b.t, y = vy + 22 + (H * 0.62) * b.t * 0.85;
+    ctx.fillStyle = shade(st.block.color, 0.55);
+    ctx.fillRect(x - s * 0.8, y, s * 1.6, s * 0.9);
+    ctx.fillStyle = shade(st.block.color, 0.95);
+    poly([[x - s, y], [x - s * 0.7, y - s * 0.32], [x + s * 0.7, y - s * 0.32], [x + s, y]], shade(st.block.color, 1));
+    ctx.strokeStyle = st.block.glow || st.block.edge; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(x - s, y); ctx.lineTo(x - s * 0.7, y - s * 0.32); ctx.lineTo(x + s * 0.7, y - s * 0.32); ctx.lineTo(x + s, y); ctx.closePath(); ctx.stroke();
+  }
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.7);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  return c.toDataURL('image/jpeg', 0.82);
+}
+
+export function mapThumb(id, themeId, surf = false, styleId = null) {
+  const key = id + themeId + (styleId || '');
   if (cache.has(key)) return cache.get(key);
+  if (styleId) { const url = archThumb(id, styleId); cache.set(key, url); return url; }
   const th = THEMES[themeId];
   const W = 400, H = 180;
   const c = document.createElement('canvas');

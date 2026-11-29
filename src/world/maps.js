@@ -1,5 +1,8 @@
 // Campaign, surf, tutorial, daily and endless course definitions.
 import { CourseBuilder } from './mapgen.js';
+import { RoomCourse } from './rooms.js';
+import { ARCH_MAPS, ARCH_TUTORIAL } from './archmaps.js';
+import { STYLES } from './themes.js';
 import { RNG, hashString, todayKey } from '../core/rng.js';
 import { THEME_ORDER } from './themes.js';
 
@@ -13,7 +16,7 @@ export const TIERS = [
   { id: 4, name: 'ELITE', color: '#fb923c', unlockStars: 30 },
 ];
 
-export const MAPS = [
+export const LEGACY_MAPS = [
   // ---------------- Tier 1 ----------------
   {
     id: 'b01', name: 'First Flight', theme: 'proto', tier: 1, seed: 101,
@@ -368,7 +371,7 @@ export const SURF_MAPS = [
   },
 ];
 
-export const TUTORIAL = {
+export const LEGACY_TUTORIAL = {
   id: 'tutorial', name: 'Training Ground', theme: 'proto', tier: 0, seed: 7, tutorial: true,
   build: (b) => {
     b.start();
@@ -394,6 +397,9 @@ export const TUTORIAL = {
   },
 };
 
+export const MAPS = ARCH_MAPS.map(m => ({ ...m, theme: STYLES[m.style].base }));
+export const TUTORIAL = { ...ARCH_TUTORIAL, theme: STYLES[ARCH_TUTORIAL.style].base };
+
 export function allCampaign() { return MAPS; }
 
 function medalTimes(len, tier, extra = 0) {
@@ -411,13 +417,21 @@ const builtCache = new Map();
 
 export function buildCourse(def) {
   if (builtCache.has(def.id) && !def.dynamic) return builtCache.get(def.id);
-  const b = new CourseBuilder(def);
-  def.build(b);
-  const data = b.build();
+  let data;
+  if (def.style) {
+    const c = new RoomCourse({ ...def, liquid: def.liquid || STYLES[def.style].liquid });
+    def.build(c);
+    data = c.build();
+    data.style = def.style;
+  } else {
+    const b = new CourseBuilder(def);
+    def.build(b);
+    data = b.build();
+  }
   data.def = def;
   data.id = def.id;
   data.name = def.name;
-  data.theme = def.theme;
+  data.theme = def.style ? STYLES[def.style].base : def.theme;
   data.gravity = def.gravity || 1;
   data.surf = !!def.surf;
   const tier = def.surf ? 'surf' : def.tier;
@@ -444,33 +458,29 @@ export function findMap(id) {
 // Daily challenge: a fresh seeded course every day.
 export function dailyDef(day = todayKey()) {
   const seed = hashString('daily:' + day);
-  const theme = THEME_ORDER[seed % THEME_ORDER.length];
-  const styleRng = new RNG(seed);
+  const styles = Object.keys(STYLES);
+  const style = styles[seed % styles.length];
   return {
-    id: 'daily-' + day, name: 'Daily Run', theme, tier: 3, seed, dynamic: true, daily: true,
-    gravity: theme === 'orbit' ? 0.6 : 1,
-    blockStyle: styleRng.chance(0.4) ? 'pillars' : 'floating',
-    build: (b) => {
+    id: 'daily-' + day, name: 'Daily Run', style, theme: STYLES[style].base, tier: 3, seed, dynamic: true, daily: true,
+    gravity: style === 'station' ? 0.7 : 1,
+    build: (c) => {
       const rng = new RNG(seed + 1); // fresh every build so the course is deterministic
-      b.start();
       const pool = [
-        () => b.hops({ n: 8, gap: [110, 170], size: [96, 120], dy: [-20, 20] }),
-        () => b.curve({ n: 8, total: Math.PI * rng.float(0.4, 0.9), gap: [110, 160], size: [96, 116] }),
-        () => b.zigzag({ n: 8, angle: rng.float(0.4, 0.75), gap: [110, 160], size: [92, 112] }),
-        () => b.fragile({ n: 6, gap: [100, 150], size: [96, 116] }),
-        () => b.booster({ power: 720, gap: [360, 420] }),
-        () => b.pad({ power: 740, rise: [190, 250] }),
-        () => b.stairs({ n: 6, rise: [26, 40], gap: [80, 120] }),
-        () => b.pillars({ n: 7, gap: [110, 160], size: [60, 72] }),
+        (s) => s.zig(8, { D: [205, 240], size: 100, amp: rng.int(70, 110) }),
+        (s) => s.wave(9, { D: 235, size: 96, amp: rng.int(140, 210), period: rng.int(5, 8) }),
+        (s) => s.diag(6, { D: 235, size: 96, from: -180, to: 180 }),
+        (s) => s.sinkers(6, { D: [215, 240], size: 100 }),
+        (s) => s.boost({ power: 700, gapD: 460 }),
+        (s) => s.pairs(5, { D: 235, size: 96, gapX: 300 }),
+        (s) => s.stairs(4, { D: 210, size: 108, rise: 28, amp: 60 }),
+        (s) => s.line(5, { D: [215, 245], size: 100 }),
       ];
-      for (let s = 0; s < 4; s++) {
-        rng.pick(pool)();
-        rng.pick(pool)();
-        if (s === 1 || s === 3) b.secret();
-        if (s < 3) b.checkpoint();
+      c.start();
+      for (let i = 0; i < 4; i++) {
+        c.stage({ W: 700, roof: STYLES[style].roof }, s => { rng.pick(pool)(s); rng.pick(pool)(s); if (i % 2 === 0) s.secret({ side: rng.sign() }); });
+        if (i === 1) c.turn(rng.chance(0.5) ? 'left' : 'right', { roof: STYLES[style].roof });
       }
-      b.secret();
-      b.finish();
+      c.finish({ roof: STYLES[style].roof });
     },
   };
 }

@@ -258,7 +258,7 @@ export class UI {
       const md = course.medals;
       return `
         <button class="map-card" data-map="${m.id}" style="--tc:${th.accent};animation-delay:${i * 40}ms" ${locked ? 'data-locked="1"' : ''}>
-          <div class="art"><img src="${mapThumb(m.id, m.theme, isSurf)}" alt=""><div class="num">${isSurf ? 'S' : ''}${String(isSurf ? i + 1 : MAPS.indexOf(m) + 1).padStart(2, '0')}</div><div class="theme">${th.name}</div></div>
+          <div class="art"><img src="${mapThumb(m.id, m.theme, isSurf, m.style)}" alt=""><div class="num">${isSurf ? 'S' : ''}${String(isSurf ? i + 1 : MAPS.indexOf(m) + 1).padStart(2, '0')}</div><div class="theme">${m.style ? m.style.toUpperCase() : th.name}</div></div>
           <div class="body">
             <div class="row"><span class="name">${esc(m.name)}</span><span class="medal m${rec.medal || 0}"></span></div>
             <div class="row"><span>BEST <b class="best">${rec.best != null ? formatTime(rec.best) : '--:--.---'}</b></span>${cores}</div>

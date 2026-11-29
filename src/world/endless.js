@@ -1,94 +1,113 @@
-// Endless mode: procedurally streams course chunks ahead of the player and
-// removes them behind. Difficulty ramps with distance.
-import { CourseBuilder, TIER } from './mapgen.js';
-import { THEME_ORDER } from './themes.js';
+// Endless mode: an infinite chain of enclosed bhop stages, streamed in ahead of
+// the player and removed behind. Patterns get harder with every stage.
+import { RoomCourse } from './rooms.js';
+import { STYLES } from './themes.js';
+import { RNG } from '../core/rng.js';
 
-const CHUNK_AHEAD = 3;
+const KEYS = ['blocks', 'solids', 'decor', 'liquids', 'lamps', 'signs', 'arrows', 'ladders', 'coins', 'boosters', 'pads', 'path'];
 
 export function endlessData(seed) {
-  const theme = THEME_ORDER[seed % THEME_ORDER.length];
-  const b = new CourseBuilder({ id: 'endless', seed, tier: 1, theme, blockStyle: 'floating', coinEvery: 1 });
-  b.start();
-  const data = {
-    id: 'endless', name: 'Endless', theme, endless: true,
-    blocks: b.blocks.slice(), ramps: [], checkpoints: b.checkpoints, coins: [], cores: [], boosters: [], pads: [], tips: [],
-    path: b.path.slice(), zones: { start: b.zones.start, end: null }, spawn: b.spawn,
-    failY: -420, killBelow: [-9999], bounds: { min: [-6000, -400, -6000], max: [6000, 400, 6000] }, length: 0, gravity: 1,
-    medals: null, def: { seed },
-  };
-  return { data, builder: b };
+  const styles = Object.keys(STYLES);
+  const style = styles[seed % styles.length];
+  const def = { id: 'endless', name: 'Endless', style, seed, liquid: STYLES[style].liquid, coinEvery: 1, gravity: style === 'station' ? 0.7 : 1 };
+  const c = new RoomCourse(def);
+  c.start();
+  const snap = c.build();
+  const data = {};
+  for (const [k, v] of Object.entries(snap)) data[k] = Array.isArray(v) ? v.slice() : v;
+  Object.assign(data, {
+    id: 'endless', name: 'Endless', style, theme: STYLES[style].base, endless: true, gravity: def.gravity,
+    medals: null, def: { seed }, zones: { start: snap.zones.start, end: null },
+  });
+  return { data, course: c };
 }
 
 export class EndlessRun {
-  constructor(level, builder) {
+  constructor(level, course) {
     this.level = level;
-    this.b = builder;
+    this.c = course;
+    this.rng = new RNG((course.def.seed || 1) * 7 + 3);
+    this.idx = {};
+    for (const k of KEYS) this.idx[k] = course[k].length;
     this.chunks = [];
-    this.chunkIndex = 0;
+    this.stageCount = 0;
     this.pathLen = [0];
     this.bestIndex = 0;
-    this.distance = 0; // in units
+    this.distance = 0;
     this.boosters = [];
     this.pads = [];
-    this._blockStart = builder.blocks.length;
-    for (const blk of builder.blocks) blk.data = { pathIndex: 0 };
-    for (let i = 0; i < CHUNK_AHEAD; i++) this.generateChunk();
+    this.killY = course.killBelow[0];
+    for (const blk of course.blocks) blk.data = { pathIndex: 0, killY: this.killY };
+    this.generateChunk();
+    this.generateChunk();
   }
+
+  get tier() { return Math.min(4, 1 + Math.floor(this.stageCount / 3)); }
 
   generateChunk() {
-    const b = this.b;
-    const tierN = Math.min(4, 1 + Math.floor(this.chunkIndex / 3));
-    b.tier = TIER[tierN];
-    const blockFrom = b.blocks.length, coinFrom = b.coins.length, pathFrom = b.path.length;
-    const boosterFrom = b.boosters.length, padFrom = b.pads.length;
-    const r = b.rng;
-    const top = b.last.top;
-    const segs = [
-      () => b.hops({ n: 6, gap: [80 + tierN * 25, 130 + tierN * 30], size: [130 - tierN * 10, 160 - tierN * 12], dy: top > 200 ? [-40, 0] : top < -200 ? [0, 30] : [-24, 24] }),
-      () => b.curve({ n: 6, total: Math.PI * r.float(0.3, 0.6), gap: [80 + tierN * 20, 120 + tierN * 30], size: [120 - tierN * 8, 150 - tierN * 10] }),
-      () => b.zigzag({ n: 6, angle: r.float(0.35, 0.65), gap: [80 + tierN * 20, 120 + tierN * 25], size: [116 - tierN * 8, 140 - tierN * 10] }),
-      () => tierN >= 2 ? b.fragile({ n: 5, gap: [80 + tierN * 20, 120 + tierN * 25] }) : b.hops({ n: 5 }),
-      () => b.booster({ power: 600 + tierN * 60, gap: [280 + tierN * 30, 340 + tierN * 40] }),
-      () => top < 150 ? b.pad({ power: 720, rise: [150, 200] }) : b.drop({ n: 5, gap: [100 + tierN * 20, 150 + tierN * 25] }),
-      () => tierN >= 3 ? b.pillars({ n: 6, gap: [100 + tierN * 20, 150 + tierN * 20] }) : b.stairs({ n: 4 }),
+    const c = this.c, r = this.rng;
+    const t = this.tier;
+    const D0 = 185 + t * 18, D1 = 205 + t * 22, size = 132 - t * 10;
+    const pool = [
+      (s) => s.line(5, { D: [D0, D1], size }),
+      (s) => s.zig(7, { D: D1, size: size - 8, amp: 60 + t * 12 }),
+      (s) => s.wave(8, { D: D1, size: size - 8, amp: 120 + t * 25, period: r.int(5, 8) }),
+      (s) => s.diag(6, { D: D1, size: size - 8, from: -160, to: 160 }),
+      (s) => s.pairs(5, { D: D1, size: size - 12, gapX: 260 + t * 15 }),
+      (s) => (t >= 2 ? s.sinkers(5, { D: [D0, D1], size }) : s.line(5, { D: D0, size })),
+      (s) => s.stairs(4, { D: D0, size, rise: 26, amp: 50 }),
+      (s) => s.boost({ gapD: 380 + t * 40 }),
     ];
-    // keep the course from drifting away from the centre heading too much
-    if (Math.abs(b.heading) > Math.PI * 0.6) b.heading *= 0.5;
-    r.pick(segs)();
-    r.pick(segs)();
-    const blocks = b.blocks.slice(blockFrom);
-    blocks.forEach((blk, i) => { blk.data = { pathIndex: pathFrom + i }; });
-    // record cumulative path length
-    for (let i = Math.max(1, this.pathLen.length); i < b.path.length; i++) {
-      const p0 = b.path[i - 1], p1 = b.path[i];
-      this.pathLen[i] = this.pathLen[i - 1] + Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
+    if (this.stageCount > 0 && this.stageCount % 3 === 0) c.turn(r.chance(0.5) ? 'left' : 'right');
+    c.stage({ W: 700 }, (s) => {
+      r.pick(pool)(s);
+      r.pick(pool)(s);
+      if (r.chance(0.6)) s.secret({ side: r.sign() });
+    });
+    this.stageCount++;
+    const part = {};
+    for (const k of KEYS) { part[k] = c[k].slice(this.idx[k]); this.idx[k] = c[k].length; }
+    const killY = c.killBelow[c.killBelow.length - 1];
+    // map each new block to its path index (for distance + kill height)
+    const pathFrom = c.path.length - part.path.length;
+    for (const blk of part.blocks) {
+      const cx = (blk.min[0] + blk.max[0]) / 2, cz = (blk.min[2] + blk.max[2]) / 2;
+      let pi = -1;
+      for (let i = 0; i < part.path.length; i++) {
+        const p = part.path[i];
+        if (Math.abs(p[0] - cx) < 1 && Math.abs(p[2] - cz) < 1) { pi = pathFrom + i; break; }
+      }
+      blk.data = { pathIndex: pi >= 0 ? pi : null, killY };
     }
-    const coins = b.coins.slice(coinFrom);
-    const handle = this.level.appendChunk(blocks, coins);
-    this.boosters.push(...b.boosters.slice(boosterFrom));
-    this.pads.push(...b.pads.slice(padFrom));
-    this.chunks.push({ handle, lastPath: b.path.length - 1 });
-    this.chunkIndex++;
+    for (let i = Math.max(1, this.pathLen.length); i < c.path.length; i++) {
+      const a = c.path[i - 1], b = c.path[i];
+      this.pathLen[i] = this.pathLen[i - 1] + Math.hypot(b[0] - a[0], b[2] - a[2]);
+    }
+    // cores in endless pay out as coins
+    for (const core of c.cores.splice(0)) part.coins.push(core);
+    const handle = this.level.appendArchChunk(part, part.coins);
+    this.boosters.push(...part.boosters);
+    this.pads.push(...part.pads);
+    this.chunks.push({ handle, lastPath: c.path.length - 1 });
   }
 
-  // called when the player stands on a block
   onGround(brush) {
-    const idx = brush && brush.data && brush.data.pathIndex;
+    const data = brush && brush.data;
+    if (!data) return;
+    if (data.killY != null) this.killY = data.killY;
+    const idx = data.pathIndex;
     if (idx == null) return;
     if (idx > this.bestIndex) {
       this.bestIndex = idx;
       this.distance = this.pathLen[idx] || this.distance;
     }
-    // stream ahead
-    const lastChunk = this.chunks[this.chunks.length - 1];
-    if (lastChunk && idx > lastChunk.lastPath - 14) this.generateChunk();
-    // drop old chunks
-    while (this.chunks.length > 5 && this.chunks[0].lastPath < idx - 10) {
-      const c = this.chunks.shift();
-      this.level.removeChunk(c.handle);
+    const last = this.chunks[this.chunks.length - 1];
+    if (last && idx > last.lastPath - 10) this.generateChunk();
+    while (this.chunks.length > 4 && this.chunks[0].lastPath < idx - 14) {
+      const ch = this.chunks.shift();
+      this.level.removeArchChunk(ch.handle);
     }
   }
 
   get meters() { return Math.floor(this.distance / 52.5); }
-  get tier() { return Math.min(4, 1 + Math.floor(Math.max(0, this.chunkIndex - CHUNK_AHEAD) / 3)); }
 }

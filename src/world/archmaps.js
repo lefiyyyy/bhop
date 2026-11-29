@@ -1,0 +1,224 @@
+// Hand-designed enclosed bhop maps (original layouts). Each map is a chain of
+// stage rooms; every stage is authored with deterministic block patterns.
+
+export const ARCH_MAPS = [
+  // ---------------------------------------------------------------- TIER 1
+  {
+    id: 'b01', name: 'Grid Basics', style: 'grid', tier: 1, seed: 11,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.line(6, { D: 185, size: 136 }).secret({ side: 1 }));
+      c.stage({}, s => s.zig(7, { D: 190, size: 128, amp: 64 }));
+      c.turn('right');
+      c.stage({}, s => s.stairs(4, { D: 175, size: 136, rise: 24 }).line(3, { D: 190, size: 128 }).secret({ side: -1 }));
+      c.stage({}, s => s.wave(9, { D: 192, size: 124, amp: 150, period: 9 }).secret({ side: 1, off: 190 }));
+      c.finish();
+    },
+  },
+  {
+    id: 'b02', name: 'Warehouse 7', style: 'facility', tier: 1, seed: 12,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.line(4, { D: 185, size: 128 }).diag(5, { D: 190, size: 120, from: 0, to: 180 }).secret({ side: -1, off: 260 }));
+      c.stage({ roof: true }, s => s.pairs(6, { D: 195, size: 112, gapX: 260 }));
+      c.turn('left');
+      c.stage({}, s => s.zig(8, { D: 195, size: 120, amp: 80 }).secret({ side: 1 }));
+      c.stage({}, s => s.line(3, { D: 190, size: 128 }).stairs(3, { D: 180, size: 128, rise: 26 }).drop(3, { D: 200, size: 128, fall: 26 }).secret({ side: -1 }));
+      c.finish();
+    },
+  },
+  {
+    id: 'b03', name: 'Sunstone Temple', style: 'temple', tier: 1, seed: 13,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.wave(8, { D: 190, size: 128, amp: 120, period: 8 }).secret({ side: 1 }));
+      c.stage({}, s => s.line(3, { D: 185, size: 128 }).column({ x: 0, dz: 190 }).diag(4, { D: 195, size: 120, from: 150, to: 150 }).diag(3, { D: 195, size: 120, from: 60, to: -60 }));
+      c.turn('right');
+      c.stage({}, s => s.stairs(5, { D: 180, size: 132, rise: 28, amp: 50 }).ladderUp(224).secret({ side: -1, off: 160 }));
+      c.stage({}, s => s.zig(8, { D: 195, size: 120, amp: 75 }).secret({ side: 1 }));
+      c.finish();
+    },
+  },
+  {
+    id: 'b04', name: 'Frostbite Hall', style: 'glacier', tier: 1, seed: 14,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.line(7, { D: [180, 200], size: 132 }).secret({ side: -1 }));
+      c.turn('left');
+      c.stage({}, s => s.pairs(5, { D: 195, size: 116, gapX: 280 }).wave(5, { D: 195, size: 120, amp: 110, period: 5 }));
+      c.stage({}, s => s.diag(7, { D: 195, size: 120, from: -190, to: 190 }).secret({ side: 1 }));
+      c.turn('right');
+      c.stage({}, s => s.stairs(4, { D: 180, size: 132, rise: 26 }).zig(5, { D: 195, size: 120, amp: 70 }).secret({ side: -1 }));
+      c.finish();
+    },
+  },
+  // ---------------------------------------------------------------- TIER 2
+  {
+    id: 'b05', name: 'Neon Arcade', style: 'neon', tier: 2, seed: 21,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.zig(8, { D: [195, 225], size: 108, amp: 90 }).secret({ side: 1 }));
+      c.stage({}, s => s.line(4, { D: 210, size: 104 }).boost({ power: 620, gapD: 420 }).rail(448, { D: 230 }));
+      c.turn('right');
+      c.stage({}, s => s.wave(10, { D: 220, size: 100, amp: 170, period: 6 }).secret({ side: -1 }));
+      c.stage({}, s => s.pairs(6, { D: 225, size: 96, gapX: 300 }).sinkers(4, { D: 215, size: 104 }).secret({ side: 1 }));
+      c.finish();
+    },
+  },
+  {
+    id: 'b06', name: 'Old Keep', style: 'castle', tier: 2, seed: 22,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.diag(6, { D: 210, size: 108, from: -180, to: 180 }).diag(6, { D: 215, size: 104, from: 140, to: -140 }).secret({ side: -1, off: 160 }));
+      c.stage({}, s => s.line(3, { D: 205, size: 112 }).pad({ power: 700, rise: 180, landD: 280 }).zig(5, { D: 215, size: 104, amp: 80 }));
+      c.turn('left');
+      c.stage({}, s => s.sinkers(6, { D: [205, 225], size: 108 }).secret({ side: 1 }));
+      c.stage({}, s => s.stairs(4, { D: 200, size: 112, rise: 30, amp: 70 }).ladderUp(240).secret({ side: 1, off: 160 }));
+      c.finish();
+    },
+  },
+  {
+    id: 'b07', name: 'Biolab', style: 'lab', tier: 2, seed: 23,
+    build: (c) => {
+      c.start({ roof: true });
+      c.stage({ roof: true }, s => s.line(4, { D: 205, size: 112 }).sinkZig(6, { D: 215, size: 104, amp: 80 }).secret({ side: 1 }));
+      c.stage({ roof: true }, s => s.wave(10, { D: 220, size: 100, amp: 160, period: 5 }));
+      c.turn('right', { roof: true });
+      c.stage({ roof: true }, s => s.diag(5, { D: 215, size: 104, from: -170, to: 170 }).pairs(4, { D: 225, size: 96, gapX: 280 }).secret({ side: -1 }));
+      c.stage({ roof: true }, s => s.zig(8, { D: [210, 235], size: 100, amp: 95 }).secret({ side: 1 }));
+      c.finish({ roof: true });
+    },
+  },
+  {
+    id: 'b08', name: 'Sandfall', style: 'temple', tier: 2, seed: 24,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.line(5, { D: [200, 230], size: 108 }).boost({ power: 640, gapD: 430 }).secret({ side: -1 }));
+      c.turn('left');
+      c.stage({}, s => s.wave(10, { D: 225, size: 100, amp: 190, period: 7 }).secret({ side: 1 }));
+      c.stage({}, s => s.drop(4, { D: 210, size: 108, fall: 28 }).zig(6, { D: 225, size: 100, amp: 90 }));
+      c.turn('right');
+      c.stage({}, s => s.pairs(5, { D: 225, size: 96, gapX: 320 }).line(4, { D: 230, size: 100 }).secret({ side: 1 }));
+      c.finish();
+    },
+  },
+  // ---------------------------------------------------------------- TIER 3
+  {
+    id: 'b09', name: 'Overdrive', style: 'neon', tier: 3, seed: 31,
+    build: (c) => {
+      c.start();
+      c.stage({ W: 720 }, s => s.line(4, { D: [205, 240], size: 100 }).wave(10, { D: 250, size: 92, amp: 220, period: 6 }).secret({ side: 1 }));
+      c.stage({}, s => s.boost({ power: 760, gapD: 480 }).rail(512, { D: 250, width: 40 }).zig(6, { D: 255, size: 92, amp: 100 }));
+      c.turn('left');
+      c.stage({}, s => s.sinkZig(8, { D: [225, 250], size: 96, amp: 90 }).secret({ side: -1 }));
+      c.stage({ W: 720 }, s => s.diag(6, { D: 250, size: 92, from: 220, to: -220 }).diag(6, { D: 255, size: 92, from: -180, to: 180 }));
+      c.turn('right');
+      c.stage({}, s => s.pairs(6, { D: 255, size: 88, gapX: 320 }).line(4, { D: 260, size: 92 }).secret({ side: 1 }));
+      c.finish();
+    },
+  },
+  {
+    id: 'b10', name: 'Magma Bastion', style: 'castle', tier: 3, seed: 32,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.line(3, { D: 210, size: 104 }).sinkers(6, { D: [225, 245], size: 96 }).secret({ side: 1 }));
+      c.stage({}, s => s.pad({ power: 760, rise: 220, landD: 300 }).zig(7, { D: 245, size: 92, amp: 105 }));
+      c.turn('right');
+      c.stage({ W: 720 }, s => s.wave(10, { D: 250, size: 90, amp: 230, period: 5 }).secret({ side: -1 }));
+      c.stage({}, s => s.stairs(4, { D: 225, size: 100, rise: 32, amp: 80 }).ladderUp(256).secret({ side: 1, off: 170 }));
+      c.stage({}, s => s.sinkZig(8, { D: [235, 255], size: 92, amp: 95 }));
+      c.finish();
+    },
+  },
+  {
+    id: 'b11', name: 'Aurora Station', style: 'station', tier: 3, seed: 33, gravity: 0.7,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.line(5, { D: [230, 280], size: 104 }).secret({ side: 1 }));
+      c.stage({ W: 760 }, s => s.wave(10, { D: 285, size: 96, amp: 240, period: 6 }));
+      c.turn('left');
+      c.stage({}, s => s.pad({ power: 640, rise: 260, landD: 360 }).zig(7, { D: 290, size: 92, amp: 120 }).secret({ side: -1 }));
+      c.stage({}, s => s.boost({ power: 820, gapD: 560 }).rail(512, { D: 290, width: 44 }).line(4, { D: 300, size: 92 }).secret({ side: 1 }));
+      c.finish();
+    },
+  },
+  {
+    id: 'b12', name: 'Whiteout', style: 'glacier', tier: 3, seed: 34,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.zig(9, { D: [220, 250], size: 96, amp: 110 }).secret({ side: 1 }));
+      c.turn('right');
+      c.stage({ W: 720 }, s => s.diag(5, { D: 250, size: 92, from: -220, to: 220 }).column({ x: 0, dz: 120 }).diag(5, { D: 250, size: 92, from: 220, to: -220 }));
+      c.stage({}, s => s.sinkers(7, { D: [235, 255], size: 92 }).secret({ side: -1 }));
+      c.turn('left');
+      c.stage({}, s => s.wave(10, { D: 255, size: 88, amp: 200, period: 5 }).secret({ side: 1 }));
+      c.finish();
+    },
+  },
+  // ---------------------------------------------------------------- TIER 4
+  {
+    id: 'b13', name: 'Hellforge', style: 'castle', tier: 4, seed: 41,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.line(3, { D: [197, 225], size: 96 }).zig(8, { D: 243, size: 84, amp: 120 }).secret({ side: 1 }));
+      c.stage({}, s => s.sinkZig(8, { D: [225, 243], size: 84, amp: 110 }));
+      c.turn('left');
+      c.stage({ W: 760 }, s => s.wave(12, { D: 248, size: 80, amp: 260, period: 6 }).secret({ side: -1 }));
+      c.stage({}, s => s.pad({ power: 800, rise: 240, landD: 303 }).diag(6, { D: 248, size: 80, from: 200, to: -200 }).secret({ side: 1 }));
+      c.turn('right');
+      c.stage({}, s => s.pairs(6, { D: 253, size: 80, gapX: 340 }).sinkers(5, { D: 248, size: 84 }));
+      c.finish();
+    },
+  },
+  {
+    id: 'b14', name: 'Containment', style: 'lab', tier: 4, seed: 42,
+    build: (c) => {
+      c.start({ roof: true });
+      c.stage({ roof: true }, s => s.zig(10, { D: [207, 243], size: 84, amp: 115 }).secret({ side: 1 }));
+      c.stage({ roof: true }, s => s.sinkers(8, { D: 239, size: 84 }).secret({ side: -1 }));
+      c.turn('right', { roof: true });
+      c.stage({ roof: true, W: 760 }, s => s.wave(12, { D: 248, size: 80, amp: 250, period: 4 }));
+      c.stage({ roof: true }, s => s.diag(6, { D: 248, size: 80, from: -210, to: 210 }).sinkZig(6, { D: 243, size: 84, amp: 110 }).secret({ side: 1 }));
+      c.finish({ roof: true });
+    },
+  },
+  {
+    id: 'b15', name: 'Neon Abyss', style: 'neon', tier: 4, seed: 43,
+    build: (c) => {
+      c.start();
+      c.stage({ W: 760 }, s => s.line(3, { D: [202, 230], size: 92 }).wave(12, { D: 253, size: 80, amp: 250, period: 5 }).secret({ side: 1 }));
+      c.stage({}, s => s.boost({ power: 880, gapD: 515 }).rail(576, { D: 262, width: 36 }).zig(6, { D: 262, size: 80, amp: 120 }));
+      c.turn('left');
+      c.stage({}, s => s.sinkZig(10, { D: [234, 257], size: 80, amp: 120 }).secret({ side: -1 }));
+      c.turn('left');
+      c.stage({}, s => s.pairs(6, { D: 262, size: 76, gapX: 340 }).line(5, { D: 266, size: 80 }).secret({ side: 1 }));
+      c.finish();
+    },
+  },
+  {
+    id: 'b16', name: 'Zero Point', style: 'station', tier: 4, seed: 44, gravity: 0.7,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.zig(9, { D: [220, 276], size: 88, amp: 130 }).secret({ side: 1 }));
+      c.stage({ W: 800 }, s => s.wave(12, { D: 285, size: 84, amp: 280, period: 5 }));
+      c.turn('right');
+      c.stage({}, s => s.pad({ power: 660, rise: 280, landD: 349 }).sinkZig(7, { D: 276, size: 84, amp: 120 }).secret({ side: -1 }));
+      c.stage({}, s => s.boost({ power: 900, gapD: 570 }).diag(6, { D: 285, size: 80, from: 220, to: -220 }).secret({ side: 1 }));
+      c.finish();
+    },
+  },
+];
+
+export const ARCH_TUTORIAL = {
+  id: 'tutorial', name: 'Training Ground', style: 'grid', tier: 0, seed: 7, tutorial: true,
+  build: (c) => {
+    c.start();
+    c.stage({}, s => s.tip('MOVE with {W}{A}{S}{D} and look with the MOUSE. Press {SPACE} to jump onto the blocks').line(5, { D: 175, size: 160 }));
+    c.stage({}, s => s.tip('HOLD {SPACE} to BUNNY HOP. Never stop on the ground and you keep all your speed').line(8, { D: 180, size: 150 }));
+    c.turn('left');
+    c.stage({}, s => s.tip('AIR STRAFE: in the air hold {A} and move the mouse LEFT, then {D} + mouse RIGHT').wave(8, { D: 185, size: 150, amp: 130, period: 8 }));
+    c.stage({}, s => s.tip('GAIN SPEED: release {W} in the air and alternate {A}+left / {D}+right each jump').zig(8, { D: [185, 205], size: 140, amp: 70 }));
+    c.stage({}, s => s.tip('Grab the glowing CORES hidden off the path. Climb ladders by holding {W} and looking up').line(3, { D: 185, size: 150 }).secret({ side: 1, off: 200 }).ladderUp(192));
+    c.finish();
+  },
+};

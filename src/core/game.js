@@ -207,7 +207,7 @@ export class Game {
       const e = endlessData(seed);
       data = e.data;
       this.setLevel(data);
-      this.endless = new EndlessRun(this.level, e.builder);
+      this.endless = new EndlessRun(this.level, e.course);
     } else {
       const def = mode.type === 'daily' ? dailyDef() : findMap(mode.id);
       data = buildCourse(def);
@@ -331,7 +331,7 @@ export class Game {
     }
 
     if (this.level) this.level.update(dt, this.camera.position);
-    if (this.endless) {
+    if (this.endless && this.level.failPlane) {
       // keep the fail plane under the player without visible texture sliding
       const fp = this.level.failPlane;
       fp.position.x = Math.round(ox / 1024) * 1024;
@@ -429,7 +429,7 @@ export class Game {
       side = dYaw > 0 ? -1 : 1;
       if (forward > 0) forward = 0;
     }
-    const cmd = { forward, side, jump: inp.jumpHeld(), autoHop: s.autoHop };
+    const cmd = { forward, side, jump: inp.jumpHeld(), autoHop: s.autoHop, ladder: this.findLadder() };
     const preSpeed = p.horizontalSpeed();
     this.movement.tick(p, cmd, DT);
     const speed = p.horizontalSpeed();
@@ -476,7 +476,21 @@ export class Game {
     st.playtime += DT;
   }
 
+  findLadder() {
+    const L = this.data && this.data.ladders;
+    if (!L || !L.length) return null;
+    const o = this.player.origin;
+    for (const l of L) {
+      if (o[0] + 18 > l.min[0] && o[0] - 18 < l.max[0] && o[2] + 18 > l.min[2] && o[2] - 18 < l.max[2] && o[1] + 72 > l.min[1] && o[1] < l.max[1] + 8) return l;
+    }
+    return null;
+  }
+
   surfaceType() {
+    const st = this.data && this.data.style;
+    if (st === 'neon' || st === 'station' || st === 'lab') return 'metal';
+    if (st === 'glacier') return 'ice';
+    if (st === 'temple') return 'sand';
     const t = this.theme && this.theme.top.tex;
     if (t === 'metal' || t === 'hex' || t === 'neon') return 'metal';
     if (t === 'ice') return 'ice';
@@ -643,7 +657,8 @@ export class Game {
     }
     // fail
     const sec = d.checkpoints[run.cp] ? d.checkpoints[run.cp].section : 0;
-    const killY = Math.max(d.failY + 8, (d.killBelow && d.killBelow[sec] != null) ? d.killBelow[sec] : -Infinity);
+    const killY = this.endless ? this.endless.killY
+      : Math.max(d.failY + 8, (d.killBelow && d.killBelow[sec] != null) ? d.killBelow[sec] : -Infinity);
     if (o[1] < killY) {
       if (this.endless) this.endlessOver();
       else this.respawn('fail');
@@ -757,7 +772,7 @@ export class Game {
 
   continueEndless() {
     // revive on the furthest platform reached
-    const b = this.endless.b;
+    const b = this.endless.c;
     const idx = Math.max(0, this.endless.bestIndex);
     const pt = b.path[idx] || b.path[0];
     const next = b.path[idx + 1] || pt;

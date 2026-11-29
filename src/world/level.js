@@ -7,6 +7,7 @@ import { THEMES } from './themes.js';
 import { surfaceMaterial, glowMaterial } from './materials.js';
 import * as T from './textures.js';
 import { RNG } from '../core/rng.js';
+import { archMaterials, buildArchPart, disposeArchPart } from './arch.js';
 
 const UV_SCALE = 1 / 256;
 
@@ -96,17 +97,59 @@ export class Level {
     if (mats.fragileTop.emissiveMap == null && !mats.fragileTop.emissive) mats.fragileTop.emissive = new THREE.Color('#ff2a00');
     this.mats = mats;
 
-    const built = this._buildGeometry(d.blocks, d.ramps);
-    this.staticMeshes = built.meshes;
-    this.disposables.push(...built.geos);
+    if (d.arch) {
+      this.archMats = archMaterials(d.style);
+      this.archPart = buildArchPart(this, d, this.archMats);
+      this.mats.fragileTop = this.archMats.fragile.top;
+    } else {
+      const built = this._buildGeometry(d.blocks, d.ramps);
+      this.staticMeshes = built.meshes;
+      this.disposables.push(...built.geos);
+    }
 
     this._buildZones();
     this._buildBoosters();
     this._buildCoins();
     this._buildCores();
-    this._buildFailPlane();
-    this._buildDecor();
+    if (!d.arch) this._buildFailPlane();
+    if (!d.arch || !this.archMats.style.roof) this._buildDecor();
     this._buildParticles();
+  }
+
+  // Animated liquid surfaces (shared per type).
+  liquidMaterial(type) {
+    this._liquids = this._liquids || {};
+    if (this._liquids[type]) return this._liquids[type];
+    let mat;
+    switch (type) {
+      case 'lava': {
+        const ph = T.photoTexture('lava');
+        const tx = T.lava();
+        mat = new THREE.MeshStandardMaterial({ map: ph.map, normalMap: ph.normalMap, emissiveMap: ph.map, emissive: 0xffffff, emissiveIntensity: 1.5, roughness: 0.85 });
+        void tx;
+        break;
+      }
+      case 'toxic': {
+        const tx = T.toxic();
+        mat = new THREE.MeshStandardMaterial({ map: tx.map, normalMap: tx.normalMap, emissiveMap: tx.emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.3, roughness: 0.25 });
+        break;
+      }
+      case 'void': {
+        const tx = T.voidGrid('void', this.theme.failColor || '#b04cff');
+        mat = new THREE.MeshStandardMaterial({ map: tx.map, emissiveMap: tx.emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.6, roughness: 0.4, metalness: 0.6 });
+        break;
+      }
+      case 'water':
+      default: {
+        const tx = T.water('water', '#1d6f9a');
+        mat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#1a5f86'), normalMap: tx.normalMap, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.05, metalness: 0.4, envMapIntensity: 1.6, transparent: true, opacity: 0.92 });
+      }
+    }
+    this._liquids[type] = mat;
+    this.liquidMats = this.liquidMats || [];
+    this.liquidMats.push({ mat, type });
+    this.disposables.push(mat);
+    return mat;
   }
 
   _buildGeometry(blocks, ramps) {
@@ -184,6 +227,23 @@ export class Level {
     return { built, coinObjs };
   }
 
+  appendArchChunk(part, coins) {
+    const built = buildArchPart(this, part, this.archMats);
+    this.fragiles.push(...built.fragiles.filter(f => !this.fragiles.includes(f)));
+    const coinObjs = coins.map(p => ({ p, taken: false }));
+    this.coinList.push(...coinObjs);
+    this.archChunks = this.archChunks || [];
+    this.archChunks.push(built);
+    return { built, coinObjs };
+  }
+
+  removeArchChunk(ch) {
+    disposeArchPart(this, ch.built);
+    if (this.archChunks) this.archChunks = this.archChunks.filter(c => c !== ch.built);
+    const set = new Set(ch.coinObjs);
+    this.coinList = this.coinList.filter(c => !set.has(c));
+  }
+
   removeChunk(chunk) {
     for (const m of chunk.built.meshes) m.removeFromParent();
     for (const g of chunk.built.geos) g.dispose();
@@ -197,12 +257,12 @@ export class Level {
     this.coinList = this.coinList.filter(c => !set.has(c));
   }
 
-  _buildFragile(blk, brush, topMat, sideMat) {
+  _buildFragile(blk, brush, topMat, sideMat, keepUV = false) {
     const sx = blk.max[0] - blk.min[0], sy = blk.max[1] - blk.min[1], sz = blk.max[2] - blk.min[2];
     const geo = new THREE.BoxGeometry(sx, sy, sz);
     // world-scale UVs
     const uv = geo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) {
+    for (let i = 0; i < (keepUV ? 0 : uv.count); i++) {
       const face = Math.floor(i / 4);
       const sxx = face < 2 ? sz : sx, syy = face === 2 || face === 3 ? sz : sy;
       uv.setXY(i, uv.getX(i) * sxx * UV_SCALE, uv.getY(i) * syy * UV_SCALE);
@@ -313,11 +373,11 @@ export class Level {
       const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
       const half = (z.max[0] - z.min[0]) / 2;
       const gz = { min: [z.min[0] + fx * half, z.min[1], z.min[2] + fz * half], max: [z.max[0] + fx * half, z.max[1], z.max[2] + fz * half] };
-      this._gate(gz, 'START', '#3dff8b', yaw);
+      if (!d.arch) this._gate(gz, 'START', '#3dff8b', yaw);
     }
     if (d.zones.end) {
       this.endCurtain = this._curtain(d.zones.end, '#ffcc33', 150);
-      this._gate(d.zones.end, 'FINISH', '#ffcc33', Math.atan2(d.zones.end.min[0], d.zones.end.min[2]) * 0);
+      if (!d.arch) this._gate(d.zones.end, 'FINISH', '#ffcc33', 0);
       // trophy hologram
       const z = d.zones.end;
       const tro = new THREE.Mesh(new THREE.TorusKnotGeometry(26, 7, 96, 12), new THREE.MeshStandardMaterial({ color: 0xffd34d, metalness: 1, roughness: 0.2, emissive: 0x996600, emissiveIntensity: 0.6 }));
@@ -346,8 +406,8 @@ export class Level {
         uniforms: { uColor: { value: new THREE.Color('#36c6ff') }, uTime: { value: 0 }, uAlpha: { value: 1 } },
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       });
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(60, 60, 600, 24, 1, true), beamMat);
-      beam.geometry.translate(0, 300, 0);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(60, 60, d.arch ? 240 : 600, 24, 1, true), beamMat);
+      beam.geometry.translate(0, d.arch ? 120 : 300, 0);
       beam.position.set(cx, cp.min[1], cz);
       this.group.add(beam);
       this.curtainMats.push(beamMat);
@@ -803,6 +863,15 @@ export class Level {
       c.g.position.y = c.pos[1] + Math.sin(t * 2 + c.i) * 6;
     }
     if (this.boosterMats) for (const tx of this.boosterMats) tx.offset.y = -t * 1.6;
+    if (this.liquidMats) {
+      for (const { mat, type } of this.liquidMats) {
+        const sp = type === 'lava' ? 0.006 : type === 'water' ? 0.012 : type === 'toxic' ? 0.008 : 0.0;
+        if (mat.map) mat.map.offset.set(t * sp, t * sp * 0.7);
+        if (mat.normalMap) mat.normalMap.offset.set(-t * sp * 0.8, t * sp);
+        if (mat.emissiveMap) mat.emissiveMap.offset.set(t * sp, t * sp * 0.7);
+        if (type === 'lava' || type === 'toxic') mat.emissiveIntensity = 1.3 + Math.sin(t * 1.4) * 0.3;
+      }
+    }
     if (this.failMat) {
       const th = this.theme.fail;
       const speed = th === 'lava' ? 0.004 : th === 'water' ? 0.01 : th === 'toxic' ? 0.006 : 0;
@@ -839,6 +908,8 @@ export class Level {
   }
 
   dispose() {
+    if (this.archPart) disposeArchPart(this, this.archPart);
+    if (this.archChunks) for (const c of this.archChunks) disposeArchPart(this, c);
     for (const d of this.disposables) { try { d.dispose(); } catch (e) { /* ignore */ } }
     this.group.traverse(o => {
       if (o.isMesh && o.geometry && !o.geometry.disposed) { /* shared geos disposed above */ }
