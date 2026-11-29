@@ -1,0 +1,150 @@
+// Autopilot that plays every bhop course with the real movement code to prove
+// the courses are completable. node tests/bot.test.mjs [mapId]
+import { CollisionWorld, boxBrush, rampBrushFromPoints } from '../src/physics/collision.js';
+import { Movement, Player } from '../src/physics/movement.js';
+import { MAPS, SURF_MAPS, TUTORIAL, buildCourse, dailyDef } from '../src/world/maps.js';
+
+const DT = 0.01;
+const only = process.argv[2];
+
+function inZone(o, z) {
+  return o[0] + 16 > z.min[0] && o[0] - 16 < z.max[0] && o[2] + 16 > z.min[2] && o[2] - 16 < z.max[2] && o[1] + 72 > z.min[1] - 2 && o[1] < z.max[1];
+}
+const angNorm = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+const yawOf = (dx, dz) => Math.atan2(-dx, -dz);
+
+function runMap(def, maxSeconds = 300) {
+  const d = buildCourse(def);
+  const w = new CollisionWorld();
+  const fragile = [];
+  for (const b of d.blocks) {
+    const br = boxBrush(b.min, b.max, { kind: b.kind });
+    br.center = [(b.min[0] + b.max[0]) / 2, b.max[1], (b.min[2] + b.max[2]) / 2];
+    w.add(br);
+    if (b.kind === 'fragile') fragile.push({ br, t: -1 });
+  }
+  for (const r of d.ramps) w.add(rampBrushFromPoints(r.pts));
+  const mv = new Movement(w);
+  const p = new Player();
+  p.gravityScale = d.gravity || 1;
+  p.reset(d.spawn.pos, d.spawn.yaw);
+  let target = 1, cp = 0, cpSpawn = d.spawn, cpPathIdx = 0, fails = 0, started = false, startTick = 0;
+  const pathIdxOfCp = d.checkpoints.map(c => {
+    const cx = (c.min[0] + c.max[0]) / 2, cz = (c.min[2] + c.max[2]) / 2;
+    let best = 0, bd = Infinity;
+    d.path.forEach((pt, i) => { const dd = (pt[0] - cx) ** 2 + (pt[2] - cz) ** 2; if (dd < bd) { bd = dd; best = i; } });
+    return best;
+  });
+  let flip = 1;
+  let maxSpeed = 0;
+  for (let tick = 0; tick < maxSeconds * 100; tick++) {
+    const tgt = d.path[Math.min(target, d.path.length - 1)];
+    const dx = tgt[0] - p.origin[0], dz = tgt[2] - p.origin[2];
+    const dist = Math.hypot(dx, dz);
+    const want = yawOf(dx, dz);
+    const sp = p.horizontalSpeed();
+    maxSpeed = Math.max(maxSpeed, sp);
+    let forward = 0, side = 0;
+    if (p.onGround || sp < 60) {
+      p.yaw = want; forward = 1;
+    } else {
+      // time until we come down to the target platform's top
+      const g = 800 * p.gravityScale;
+      const vy = p.velocity[1];
+      const dh = p.origin[1] - tgt[1];
+      const disc = vy * vy + 2 * g * dh;
+      const tl = disc > 0 ? (vy + Math.sqrt(disc)) / g : Math.max(0.05, vy / g);
+      const rx = dx / Math.max(0.05, tl), rz = dz / Math.max(0.05, tl);
+      const reqSp = Math.hypot(rx, rz);
+      const velYaw = yawOf(p.velocity[0], p.velocity[2]);
+      const reqYaw = yawOf(rx, rz);
+      const diff = angNorm(reqYaw - velYaw);
+      if (Math.abs(diff) > 0.03) {
+        // turn toward the required direction with a perpendicular strafe
+        side = diff > 0 ? -1 : 1; p.yaw = velYaw;
+      } else if (reqSp > sp + 8) {
+        side = flip; flip = -flip; p.yaw = velYaw; // gain speed
+      } else if (reqSp < sp * 0.85) {
+        p.yaw = velYaw; forward = -0.1; // light air brake
+      }
+    }
+    mv.tick(p, { forward, side, jump: true, autoHop: true }, DT);
+    if (process.env.TRACE && tick < +process.env.TRACE && tick >= +(process.env.FROM||0) && tick % (+process.env.EVERY||5) === 0) console.log(tick, p.velocity.map(Math.round).join('/'), p.origin.map(Math.round).join(','), 'v', Math.round(sp), 'g', p.onGround, 'tgt', target, tgt.map(Math.round).join(','), 'f', forward, 's', side, 'yaw', p.yaw.toFixed(2));
+    // fragile simulation
+    for (const f of fragile) {
+      if (f.t < 0 && p.onGround && p.groundBrush === f.br) f.t = 0;
+      if (f.t >= 0) { f.t += DT; if (f.t > 0.42) f.br.active = false; if (f.t > 0.42 + 3.6) { f.br.active = true; f.t = -1; } }
+    }
+    // reached platform?
+    if (p.onGround && p.groundBrush && p.groundBrush.center) {
+      const c = p.groundBrush.center;
+      for (let k = target; k < Math.min(d.path.length, target + 3); k++) {
+        const t = d.path[k];
+        if (Math.abs(t[0] - c[0]) < 1 && Math.abs(t[2] - c[2]) < 1) { target = k + 1; break; }
+      }
+    }
+    // boosters & jump pads (same rules as the game)
+    const o = p.origin;
+    for (const b of d.boosters) {
+      if (o[0] > b.min[0] - 16 && o[0] < b.max[0] + 16 && o[2] > b.min[2] - 16 && o[2] < b.max[2] + 16 && o[1] >= b.min[1] - 2 && o[1] < b.max[1]) {
+        const along = p.velocity[0] * b.dir[0] + p.velocity[2] * b.dir[2];
+        if (along < b.power - 5) { p.velocity[0] += b.dir[0] * (b.power - along); p.velocity[2] += b.dir[2] * (b.power - along); }
+      }
+    }
+    for (const pd of d.pads) {
+      if (o[0] > pd.min[0] - 10 && o[0] < pd.max[0] + 10 && o[2] > pd.min[2] - 10 && o[2] < pd.max[2] + 10 && o[1] >= pd.min[1] - 2 && o[1] < pd.max[1] && p.velocity[1] < pd.power * 0.8) {
+        p.velocity[1] = pd.power; p.onGround = false;
+        const k = d.path.findIndex(pt => Math.abs(pt[0] - pd.pos[0]) < 1 && Math.abs(pt[2] - pd.pos[2]) < 1);
+        if (k >= target - 1) target = k + 1;
+      }
+    }
+    if (!started && d.zones.start && !inZone(p.origin, d.zones.start)) { started = true; startTick = tick; }
+    for (const c of d.checkpoints) {
+      if (c.index > cp && inZone(p.origin, c)) { cp = c.index; cpSpawn = { pos: c.spawn, yaw: c.yaw }; cpPathIdx = pathIdxOfCp[c.index]; }
+    }
+    if (d.zones.end && inZone(p.origin, d.zones.end)) {
+      return { ok: true, time: (tick - startTick) / 100, fails, maxSpeed: Math.round(maxSpeed), gold: d.medals.gold / 1000, author: d.medals.author / 1000 };
+    }
+    const sec = d.checkpoints[cp] ? d.checkpoints[cp].section : 0;
+    const killY = Math.max(d.failY + 8, d.killBelow[sec] ?? -Infinity);
+    if (p.origin[1] < killY) {
+      if (process.env.TRACE) console.log('FAIL at tick', tick, 'target', target);
+      fails++;
+      p.reset(cpSpawn.pos, cpSpawn.yaw);
+      target = cpPathIdx + 1;
+      for (const f of fragile) { f.br.active = true; f.t = -1; }
+      if (fails > 60) break;
+    }
+  }
+  return { ok: false, fails, target, of: d.path.length, cp, maxSpeed: Math.round(maxSpeed) };
+}
+
+// geometry sanity: no block may sit inside the flight space of a non-neighbouring block
+function overlaps(def) {
+  const d = buildCourse(def);
+  const issues = [];
+  const B = d.blocks;
+  for (let i = 0; i < B.length; i++) {
+    for (let j = i + 2; j < B.length; j++) {
+      const a = B[i], b = B[j];
+      const gx = Math.max(a.min[0], b.min[0]) - Math.min(a.max[0], b.max[0]);
+      const gz = Math.max(a.min[2], b.min[2]) - Math.min(a.max[2], b.max[2]);
+      const dy = Math.abs(a.max[1] - b.max[1]);
+      if (gx < 40 && gz < 40 && dy > 1 && dy < 700) issues.push(`blocks ${i}/${j} stacked (dy ${Math.round(dy)})`);
+      else if (gx < -5 && gz < -5 && dy <= 1) issues.push(`blocks ${i}/${j} intersect`);
+    }
+  }
+  return issues;
+}
+
+const defs = [TUTORIAL, ...MAPS, dailyDef()].filter(d => !only || d.id === only);
+let bad = 0;
+for (const def of defs) {
+  const ov = overlaps(def);
+  if (ov.length) { bad++; console.log(`${def.id.padEnd(18)} GEOMETRY ${ov.slice(0, 4).join('; ')}`); }
+  const r = runMap(def);
+  if (!r.ok) bad++;
+  console.log(`${def.id.padEnd(18)} ${r.ok ? 'OK  ' : 'FAIL'} ${JSON.stringify(r)}`);
+}
+console.log(bad ? `\n${bad} course(s) not completed by the bot` : '\nall courses completed');
+void SURF_MAPS;

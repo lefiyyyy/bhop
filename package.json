@@ -1,0 +1,21 @@
+{
+  "name": "airstrafe",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "AIRSTRAFE - a first-person bunny hop & surf movement game for the web (CrazyGames build).",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node tests/physics.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0",
+    "@fontsource/orbitron": "5.1.0",
+    "@fontsource/rajdhani": "5.1.0"
+  },
+  "devDependencies": {
+    "vite": "5.4.11"
+  }
+}
