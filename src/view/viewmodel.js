@@ -3,7 +3,6 @@
 // inspects, hit-stop, skin aura particles, slash trails and a menu showcase.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { buildKnife, buildHand, sleeveMaterial } from './weapons.js';
 import { makeSkinMaterials } from './skins.js';
 import { particleSprite } from '../world/textures.js';
@@ -311,13 +310,14 @@ export class ViewModel {
     this.env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environment = this.env;
     this.scene.environmentIntensity = 0.8;
-    // CC0 studio HDRI (Poly Haven) for premium reflections on knife skins
-    new RGBELoader().load('assets/env/studio.hdr', (hdr) => {
-      hdr.mapping = THREE.EquirectangularReflectionMapping;
-      const rt = pmrem.fromEquirectangular(hdr);
+    // CC0 studio panorama (Poly Haven "Studio Small 09") for premium reflections
+    new THREE.TextureLoader().load('assets/env/studio.jpg', (tex) => {
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const rt = pmrem.fromEquirectangular(tex);
       this.scene.environment = rt.texture;
-      this.scene.environmentIntensity = 0.9;
-      hdr.dispose();
+      this.scene.environmentIntensity = 1.1;
+      tex.dispose();
       pmrem.dispose();
     }, undefined, () => pmrem.dispose());
     this.key = new THREE.DirectionalLight(0xffffff, 1.6);

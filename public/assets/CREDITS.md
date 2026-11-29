@@ -21,4 +21,4 @@ See tex/credits.json for the file -> asset mapping.
 - "Metal Impact Sounds" — https://opengameart.org/content/metal-impact-sounds
 
 ## Environment map — Poly Haven (CC0)
-- "Studio Small 09" HDRI (1k) — https://polyhaven.com/a/studio_small_09
+- "Studio Small 09" HDRI (1k, converted to a 1024x512 JPG panorama) — https://polyhaven.com/a/studio_small_09
