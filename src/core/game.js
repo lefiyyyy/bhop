@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { Movement, Player, EYE_HEIGHT, HULL_MINS, HULL_MAXS, MOVE } from '../physics/movement.js';
+import { Movement, Player, EYE_HEIGHT, HULL_MINS, HULL_MAXS, MOVE, surfAssist } from '../physics/movement.js';
 import { Level } from '../world/level.js';
 import { Sky } from '../world/sky.js';
 import { THEMES } from '../world/themes.js';
@@ -542,23 +542,11 @@ export class Game {
     let { forward, side } = inp.moveAxes();
     const dYaw = p.yaw - this.lastYaw;
     this.lastYaw = p.yaw;
-    // surf assist: on a ramp face, lean into it. Phones always; keyboards only
-    // while no strafe key is held (holding the key toward the ramp is the real
-    // technique, the assist just keeps beginners from sliding off).
-    const surfing = !p.onGround && p.surfing && p.surfNormal && p.surfNormal[1] < 0.7 && !this.findLadder();
-    if (surfing && (inp.touch.active || side === 0)) {
-      const n = p.surfNormal, nl = Math.hypot(n[0], n[2]) || 1;
-      const wx = -n[0] / nl, wz = -n[2] / nl; // horizontal direction into the face
-      const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
-      // push only while sinking faster than the ridge descends: the rider holds
-      // a steady line (and picks up speed) instead of creeping up to the ridge
-      const hs = Math.hypot(p.velocity[0], p.velocity[2]);
-      const k = clamp((-0.13 * hs - p.velocity[1]) / 40, 0, 1);
-      forward = (wx * -sy + wz * -cy) * k;
-      side = (wx * cy + wz * -sy) * k;
-    }
-    // touch air-steer: in the air the flight curves toward where you look (or
-    // push the stick), keeping speed and gaining a little like a good strafe.
+    // surf assist: on a ramp face, lean into it like a surfer (strafe across
+    // the flight). Phones always; keyboards only while no strafe key is held.
+    const assist = this.findLadder() ? null : surfAssist(p);
+    const surfing = !!assist;
+    if (assist && (inp.touch.active || side === 0)) { forward = assist.forward; side = assist.side; }
     if (inp.touch.active && s.autoStrafeTouch && !p.onGround && !surfing && !this.findLadder()) {
       const hs = Math.hypot(p.velocity[0], p.velocity[2]);
       if (hs > 120) {
@@ -590,6 +578,11 @@ export class Game {
     const cmd = { forward, side, jump: inp.jumpHeld() && !surfing, autoHop: s.autoHop, ladder: this.findLadder() };
     const preSpeed = p.horizontalSpeed();
     this.movement.tick(p, cmd, DT);
+    // surf landing slab: brakes you back to bhop speed for the hops after it
+    if (p.onGround && p.groundBrush && p.groundBrush.landing) {
+      const hs = Math.hypot(p.velocity[0], p.velocity[2]);
+      if (hs > 400) { p.velocity[0] *= 400 / hs; p.velocity[2] *= 400 / hs; }
+    }
     const speed = p.horizontalSpeed();
 
     // strafe sync statistics

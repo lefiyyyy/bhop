@@ -120,7 +120,13 @@ export function rampBrushFromPoints(P, opts = {}) {
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (const p of all) for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], p[i]); max[i] = Math.max(max[i], p[i]); }
   const withBevels = addAxialBevels(planes, min, max);
-  return new Brush(withBevels, { ...opts, min, max, visualPlanes: planes });
+  const brush = new Brush(withBevels, { ...opts, min, max, visualPlanes: planes });
+  // ridge descent per unit of run (the surf assist follows it)
+  const run = Math.hypot(P.T1[0] - P.T0[0], P.T1[2] - P.T0[2]) || 1;
+  brush.rampSlope = Math.abs(P.T0[1] - P.T1[1]) / run;
+  brush.ridge = [P.T0, P.T1];
+  if (opts.rideDist) brush.rideDist = opts.rideDist; // where riders should sit, from the ridge
+  return brush;
 }
 
 // Build convex polygons (one per visual plane) for rendering.

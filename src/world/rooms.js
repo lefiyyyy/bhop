@@ -4,7 +4,8 @@
 // Stage contents are authored with deterministic pattern helpers.
 
 import { RNG } from '../core/rng.js';
-import { MOVE, airTime } from '../physics/movement.js';
+import { MOVE, airTime, Movement, Player, surfAssist } from '../physics/movement.js';
+import { CollisionWorld, rampBrushFromPoints } from '../physics/collision.js';
 import { STYLES } from './themes.js';
 
 const DIST = 1.12;        // hop distance scale (movement is faster than the authored baseline)
@@ -281,17 +282,20 @@ export class RoomCourse {
   // A stage: entry platform (checkpoint), pit with authored blocks, exit platform.
   stage(opts, fn) {
     const { W = 640, roof = false, H = roof ? 400 : 448, E = 320, X = 288, liquid = null } = opts;
-    // winding: extra corner every other room, always against the previous turn
-    if (this.def.autoTurn !== false && this.def.id !== 'tutorial' && this.stageNo >= 1 && this.stageNo % 2 === 1 && !this.turnedSinceStage) {
-      this.turn(this.lastTurnDir === 'left' ? 'right' : 'left');
+    // winding: a corner before every room, always against the previous turn.
+    // Corners (also the ones a map asks for) are laid once this room's width
+    // is known, big enough that neither neighbour can overlap the other.
+    let corner = this.pendingTurn || null;
+    this.pendingTurn = null;
+    if (!corner && this.def.autoTurn !== false && this.def.id !== 'tutorial' && this.stageNo >= 1) {
+      corner = { dir: this.lastTurnDir === 'left' ? 'right' : 'left', opts: {} };
     }
-    this.turnedSinceStage = false;
     this.stageNo++;
     const stage = new StagePen(this, E);
     // pre-pass: let the pattern author blocks in local space
     fn(stage);
     // flow: past the warm-up room every stage also climbs or dives
-    if (this.def.flow !== false && this.def.id !== 'tutorial' && this.stageNo > 1 && stage.tail !== 0) {
+    if (this.def.flow !== false && this.def.id !== 'tutorial' && this.stageNo > 1 && stage.tail !== 0 && !stage.surfEnd) {
       const k = this.stageNo % 3;
       if (k === 2) stage.pad({ D: 205, size: 152, rise: 150, landD: 245, land: 200 });
       else if (k === 0 && stage.y >= 3 * 46) stage.drop(3, { D: 210, size: 132, fall: 46, amp: 55 });
@@ -306,15 +310,13 @@ export class RoomCourse {
     this.pitBottom = lo - PIT;
     for (const it of stage.items) {
       if (it.type !== 'ramp') continue;
-      if (!this.out) {
-        // enclosed rooms: the ramp faces run all the way down into the pit
-        const yb = this.pitBottom;
-        it.w0 = it.w0 * (it.y0 - yb) / (it.y0 - it.b0); it.b0 = yb;
-        it.w1 = it.w1 * (it.y1 - yb) / (it.y1 - it.b1); it.b1 = yb;
-      }
-      stage.maxX = Math.max(stage.maxX, Math.abs(it.xr) + Math.max(it.w0, it.w1));
+      // enclosed rooms: the ramp faces run down toward the pit floor (deep halls: they float)
+      if (!this.out) extendRamp(it.pts, Math.max(this.pitBottom, Math.min(it.pts.L0[1], it.pts.L1[1]) - 520));
+      for (const k of ['L0', 'R0', 'L1', 'R1']) stage.maxX = Math.max(stage.maxX, Math.abs(it.pts[k][0]));
     }
     const width = Math.max(W, stage.maxX * 2 + 160);
+    if (corner) this.layTurn(corner, width);
+    this.lastWidth = width;
     const exitTop = stage.y;
     // checkpoint (entry platform)
     const entry = this.platform(-width / 2, 0, width / 2, E, 0, 'floor');
@@ -422,12 +424,10 @@ export class RoomCourse {
       const y0 = it.y0 === -PIT && this.pitBottom != null ? this.pitBottom : it.y0;
       this.solids.push({ ...this.box(it.x0, y0, it.z0, it.x1, it.y1, it.z1), mat: it.mat || 'pillar' });
     } else if (it.type === 'ramp') {
-      // surf ramp: triangular prism, ridge along the room axis
-      const pts = {
-        L0: this.w(it.xr - it.w0, it.b0, it.z0), R0: this.w(it.xr + it.w0, it.b0, it.z0), T0: this.w(it.xr, it.y0, it.z0),
-        L1: this.w(it.xr - it.w1, it.b1, it.z1), R1: this.w(it.xr + it.w1, it.b1, it.z1), T1: this.w(it.xr, it.y1, it.z1),
-      };
-      this.ramps.push({ pts, dir: this.dirLocal(0, 1) });
+      // surf ramp segment: triangular prism (a curved ramp is a run of these)
+      const pts = {};
+      for (const k of ['L0', 'R0', 'T0', 'L1', 'R1', 'T1']) pts[k] = this.w(it.pts[k][0], it.pts[k][1], it.pts[k][2]);
+      this.ramps.push({ pts, dir: this.dirLocal(0, 1), rideDist: it.K });
       if (it.entry) {
         const pt = this.w(it.entry[0], it.entry[1], it.entry[2]);
         pt.ramp = this.ramps.length - 1;
@@ -446,7 +446,18 @@ export class RoomCourse {
   }
 
   // 90° corner room; acts as a rest area between stages.
-  turn(dir = 'left', { S = 896, roof = false } = {}) {
+  // A corner the map asks for: laid by the next room (or the finish) once its width is known.
+  turn(dir = 'left', opts = {}) {
+    this.pendingTurn = { dir, opts };
+    this.lastTurnDir = dir;
+  }
+
+  layTurn(corner, nextWidth) {
+    const S = Math.max(corner.opts.S || 896, (this.lastWidth || 0) + 96, nextWidth + 96);
+    this.cornerRoom(corner.dir, { ...corner.opts, S });
+  }
+
+  cornerRoom(dir = 'left', { S = 896, roof = false } = {}) {
     this.lastTurnDir = dir;
     this.turnedSinceStage = true;
     const side = dir === 'left' ? -1 : 1;
@@ -469,6 +480,7 @@ export class RoomCourse {
   }
 
   finish({ W = 704, L = 640, roof = false } = {}) {
+    if (this.pendingTurn) { const c = this.pendingTurn; this.pendingTurn = null; this.layTurn(c, W); }
     if (this.lastExitSign) { this.lastExitSign.text = 'FINISH'; this.lastExitSign.gold = true; }
     this.walls(W, L, { exit: 'none', roof, H: 520 });
     const p = this.platform(-W / 2, 0, W / 2, L, 0, 'finish');
@@ -524,17 +536,9 @@ RoomCourse.prototype.finishOutdoor = function () {
   // surf ramps: run the faces down to the ground / sea when it is close enough
   if (baseY != null) {
     for (const r of this.ramps) {
-      // both ends or neither: the faces must stay planar
+      // both ends or neither, so the faces stay planar; only when the ground is close
       const ks = ['0', '1'].map(e => (r.pts['T' + e][1] - baseY) / (r.pts['T' + e][1] - r.pts['L' + e][1]));
-      if (Math.min(...ks) <= 1 || Math.max(...ks) >= 2.4) continue;
-      for (const e of ['0', '1']) {
-        const T = r.pts['T' + e];
-        for (const sd of ['L', 'R']) {
-          const P = r.pts[sd + e];
-          const k = (T[1] - baseY) / (T[1] - P[1]);
-          r.pts[sd + e] = [T[0] + (P[0] - T[0]) * k, baseY, T[2] + (P[2] - T[2]) * k];
-        }
-      }
+      if (Math.min(...ks) > 1 && Math.max(...ks) < 2.4) extendRamp(r.pts, baseY);
     }
   }
   // keep scenery off the route (and out of later stages)
@@ -743,53 +747,92 @@ export class StagePen {
     return this;
   }
 
-  // SURF: wedge ramps over the pit. Land on a side face, hold strafe INTO the
-  // ramp (phones lean in automatically) and ride it down; fly off the end onto
-  // the next ramp or the landing block. `faces` picks the side of each ramp you
-  // ride (+1: ridge on your right).
-  surf(n = 1, { D = 210, L = [1150, 1300], hb = 256, h = 400, slope = 0.12, drop = 130, gap = 110, faces = null, land = 300, landD = null, landDrop = 180, vIn = 330 } = {}) {
-    const K = 112;                    // rider line, measured from the ridge
-    const faceDy = K * h / hb;        // the face on that line sits this far below the ridge
-    const lat = this.x;
-    let face = faces ? faces[0] : (this.c.stageNo % 2 ? 1 : -1);
-    let z0 = this.z + this.lastSz / 2 + Math.max(50, D * DIST - 170);
-    let top = this.y - 70 + faceDy;   // drop ~70 onto the face from the block you jump off
-    let z1 = z0, y1 = top;
-    for (let i = 0; i < n; i++) {
-      const len = this.ramp(L, i, n);
-      z1 = z0 + len;
-      y1 = top - len * slope;
-      const xr = lat + face * K;
-      this.items.push({ type: 'ramp', xr, z0, z1, y0: top, y1, b0: top - h, b1: y1 - h, w0: hb, w1: hb, entry: [lat, top - faceDy, z0 + 170] });
-      this.maxX = Math.max(this.maxX, Math.abs(xr) + hb);
-      this.top = Math.max(this.top, top);
-      for (let c = 1; c <= 2; c++) {
-        const zc = z0 + (len * c) / 3;
-        this.items.push({ type: 'coin', pos: [lat, top - (zc - z0) * slope - faceDy + 50, zc] });
+  // SURF: wedge ramps over the pit. Land on a side face, lean INTO the ramp
+  // (strafe toward it; phones lean in automatically) and ride it down,
+  // gaining speed; fly off the end onto the next ramp or the landing slab,
+  // which brakes you back to bhop speed.
+  //   faces    side of each ramp you ride (+1: ridge on your right)
+  //   mega     giant ramps
+  //   curve    ramps bend (radians, alternating S-bends)
+  //   transfer ramps alternate sides and bend away from their ridge, so you
+  //            fly across from one ramp to the next, bhop style
+  // Every ramp after the first is placed where a simulated rider really comes
+  // down, so the section is always rideable.
+  surf(n = 1, opts = {}) {
+    const mega = !!opts.mega, transfer = !!opts.transfer;
+    const { D = 210, L = mega ? [2300, 2900] : transfer ? [1300, 1600] : [1500, 1850], hb = mega ? (transfer ? 480 : 420) : transfer ? 370 : 300, h = mega ? (transfer ? 740 : 660) : transfer ? 560 : 470,
+      slope = mega ? 0.13 : 0.12, curve = 0, bend = 0.4, faces = null, land = mega ? 420 : 340, landDrop = mega ? 220 : 180 } = opts;
+    const grav = this.c.def.gravity || 1;
+    const from = { lat: this.x, y: this.y, z: this.z + this.lastSz / 2 - 24 };
+    const face0 = faces ? faces[0] : (this.c.stageNo % 2 ? 1 : -1);
+    const startT = (K, faceDy) => [this.x + face0 * K, this.y - 70 + faceDy, this.z + this.lastSz / 2 + Math.max(50, D * DIST - 170)];
+    const lens = Array.from({ length: n }, (_, i) => this.ramp(L, i, n));
+    // lay the section out; try a few bend / rider-line variants and keep the
+    // first one every simulated entry speed gets through
+    const layout = (bendV, kf, flip) => {
+      const K = Math.round(hb * kf), faceDy = K * h / hb;
+      let face = face0, psi = 0, T = startT(K, faceDy);
+      const segs = [], extra = [];
+      for (let i = 0; i < n; i++) {
+        const half = i === 0 ? 0.5 : 1; // alternate bends, the first half as much: the section weaves around its axis
+        const turn = (flip ? -face * bendV : bendV ? (i % 2 ? -1 : 1) * bendV : 0) * half;
+        const ramp = rampSegments(T, psi, turn, lens[i], slope, hb, h, K, face);
+        ramp[0].entry = riderPoint(ramp[0].pts, face, K, faceDy, 170);
+        segs.push(...ramp);
+        for (let c = 1; c <= 3; c++) {
+          const sg = ramp[Math.min(ramp.length - 1, Math.floor((c / 4) * ramp.length))];
+          const pt = riderPoint(sg.pts, face, K, faceDy, 0);
+          extra.push({ type: 'coin', pos: [pt[0], pt[1] + 50, pt[2]] });
+        }
+        if (i < n - 1) {
+          // fly the section so far and start the next ramp where the riders are
+          const fl = flyOffAll(segs, from, grav);
+          if (!fl) return null;
+          face = faces ? faces[i + 1] : flip ? -face : face;
+          psi = Math.atan2(fl.vel[0], fl.vel[2]);
+          const r = [Math.cos(psi), 0, -Math.sin(psi)];
+          T = [fl.pos[0] + face * r[0] * K, fl.pos[1] - 100 + faceDy, fl.pos[2] + face * r[2] * K]; // clear of the hull corner
+        }
       }
-      if (i < n - 1) {
-        face = faces ? faces[i + 1] : -face;
-        z0 = z1 + gap;
-        top = y1 - drop;
-      }
+      return { segs, extra, sim: simulateSurf(segs, from, landDrop, grav) };
+    };
+    const tries = transfer ? [[bend, 0.42], [bend * 1.15, 0.5], [bend * 0.8, 0.5], [bend * 1.3, 0.42], [bend * 0.6, 0.42]]
+      : curve ? [[curve, 0.42], [curve * 0.75, 0.5], [curve * 0.5, 0.42]] : [[0, 0.42], [0, 0.5]];
+    let best = null;
+    const consider = (res) => { if (res && (!best || res.sim.touch.length > best.sim.touch.length)) best = res; };
+    for (const [b, kf] of tries) {
+      consider(layout(b, kf, transfer));
+      if (best && best.sim.touch.length === ENTRIES.length) break;
     }
-    // landing: big block below the end of the last ramp, where a rider who
-    // followed the ridge down comes to land (speed from the height lost)
-    const exitY = y1 - faceDy;
-    this.y = Math.round(exitY - landDrop);
-    const g = MOVE.gravity * (this.c.def.gravity || 1), gf = g * MOVE.fallGravity;
-    // riding a face keeps your speed; each drop onto the next ramp adds ~70.
-    // The landing slab spans where slow and fast riders come down.
-    const vEx = vIn + 20 + 70 * (n - 1);
-    const dist = (v) => v * (-slope * v + Math.sqrt((slope * v) ** 2 + 2 * gf * landDrop)) / gf;
-    const near = dist(vEx - 130) - 70, far = dist(vEx + 120) + 70;
-    const sz = Math.round(far - near);
-    const lz = z1 + (landD ?? Math.round((near + far) / 2));
-    this.items.push({ type: 'block', x: lat, y: this.y, z: lz, sx: land, sz, mat: 'special', landing: true });
-    this.maxX = Math.max(this.maxX, Math.abs(lat) + land / 2);
-    this.x = lat;
-    this.z = z1 + (landD ?? Math.round(dist(vEx))) + 60; // next hops measure from just past the usual touchdown
-    this.tail = 240;
+    // last resort: straight ramps on one side (always rideable)
+    if (!best || best.sim.touch.length < ENTRIES.length - 1) consider(layout(0, 0.42, false));
+    const { segs, extra, sim } = best;
+    for (const sg of segs) { this.items.push(sg); this.top = Math.max(this.top, sg.pts.T0[1]); }
+    this.items.push(...extra);
+    // landing slab: fly the whole section at several entry speeds, put the
+    // slab where they come down
+    const touch = sim.touch;
+    this.y = Math.round(sim.landY);
+    const last = segs[segs.length - 1].pts.T1;
+    let zA, zB, xc;
+    if (touch.length) {
+      zA = Math.max(Math.min(...touch.map(t => t[1])) - 300, Math.max(...segs.slice(-3).map(sg => Math.max(sg.pts.T1[2], sg.pts.L1[2], sg.pts.R1[2]))) + 60);
+      zB = Math.max(...touch.map(t => t[1])) + 150;
+      xc = touch.reduce((a, t) => a + t[0], 0) / touch.length;
+    } else {
+      zA = last[2] + 200; zB = last[2] + 700; xc = last[0];
+    }
+    (this.c.surfStats = this.c.surfStats || []).push(`${n}${transfer ? 't' : curve ? 'c' : ''}:${touch.length}/${ENTRIES.length}`);
+    const sz = Math.round(zB - zA), lz = (zA + zB) / 2;
+    const half = Math.max(land / 2, Math.max(...touch.map(t => Math.abs(t[0] - xc)), 0) + 100);
+    // the deck reaches back to the room's centre line, so it joins the exit floor
+    const x0 = Math.min(xc - half, -160), x1 = Math.max(xc + half, 160);
+    this.items.push({ type: 'block', x: (x0 + x1) / 2, y: this.y, z: lz, sx: Math.round(x1 - x0), sz, mat: 'special', landing: true });
+    this.maxX = Math.max(this.maxX, Math.abs(x0), Math.abs(x1));
+    this.x = 0;
+    this.z = zB - 90;                 // braked to bhop speed: next hops measure from the far end
+    this.tail = 160;                  // a surf room ends on the slab: the exit floor starts right at its far edge
+    this.surfEnd = true;
     this.lastSz = 180;
     this.afterRail = false;
     return this;
@@ -800,3 +843,145 @@ export class StagePen {
     return this;
   }
 }
+
+// ---- surf helpers (local frame: x lateral, y up, z forward) ------------------
+
+// A ramp from ridge start T heading psi (0 = +z), bending by `turn` over its
+// length: a run of prism segments with mitred joints. Each segment sits a hair
+// lower than the one before, so riders drop onto it instead of catching its edge.
+function rampSegments(T, psi, turn, len, slope, hb, h, K, face) {
+  const nseg = turn ? Math.max(8, Math.ceil(len / 110)) : 1;
+  const sl = len / nseg;
+  // straight first half (land and settle), then the bend
+  const s0 = turn ? Math.floor(nseg * 0.45) : 0;
+  const head = (j) => (j <= s0 ? 0 : turn * (j - s0) / (nseg - s0));
+  const joints = [{ T: T.slice(), psi }];
+  for (let j = 0; j < nseg; j++) {
+    const a = psi + (head(j) + head(j + 1)) / 2, p0 = joints[j].T;
+    joints.push({ T: [p0[0] + Math.sin(a) * sl, p0[1] - slope * sl, p0[2] + Math.cos(a) * sl], psi: psi + head(j + 1) });
+  }
+  const cross = (J, dy) => {
+    const r = [Math.cos(J.psi), -Math.sin(J.psi)];
+    return { T: [J.T[0], J.T[1] - dy, J.T[2]], L: [J.T[0] - r[0] * hb, J.T[1] - h - dy, J.T[2] - r[1] * hb], R: [J.T[0] + r[0] * hb, J.T[1] - h - dy, J.T[2] + r[1] * hb] };
+  };
+  const out = [];
+  const startJ = s0 > 1 ? s0 : 0;
+  if (startJ) {
+    const a = cross(joints[0], 0), b = cross(joints[startJ], 0);
+    out.push({ type: 'ramp', K, face, pts: { T0: a.T, L0: a.L, R0: a.R, T1: b.T, L1: b.L, R1: b.R } });
+  }
+  for (let j = startJ; j < nseg; j++) {
+    // each bend segment starts a little back under the previous one and a bit lower
+    const back = j > 0 ? 14 : 0, J0 = joints[j], ang = J0.psi + (joints[j + 1].psi - J0.psi) / 2;
+    const J0b = { T: [J0.T[0] - Math.sin(ang) * back, J0.T[1] + slope * back, J0.T[2] - Math.cos(ang) * back], psi: J0.psi };
+    const a = cross(J0b, (j - startJ + 1) * 6), b = cross(joints[j + 1], (j - startJ + 1) * 6);
+    out.push({ type: 'ramp', K, face, pts: { T0: a.T, L0: a.L, R0: a.R, T1: b.T, L1: b.L, R1: b.R } });
+  }
+  return out;
+}
+
+// the rider line on a segment, `along` units from its start
+function riderPoint(pts, face, K, faceDy, along) {
+  const dx = pts.T1[0] - pts.T0[0], dz = pts.T1[2] - pts.T0[2], l = Math.hypot(dx, dz) || 1;
+  const u = [dx / l, dz / l], r = [u[1], -u[0]];
+  const t = Math.min(1, along / l);
+  return [pts.T0[0] + dx * t - face * r[0] * K, pts.T0[1] + (pts.T1[1] - pts.T0[1]) * t - faceDy, pts.T0[2] + dz * t - face * r[1] * K];
+}
+
+// Run a 1:1 bevelled copy of local-space ramps in a physics world
+function surfWorld(segs) {
+  const w = new CollisionWorld();
+  const P = (q) => [q[0], q[1], -q[2]];
+  for (const sg of segs) {
+    const q = sg.pts;
+    w.add(rampBrushFromPoints({ L0: P(q.L0), R0: P(q.R0), T0: P(q.T0), L1: P(q.L1), R1: P(q.R1), T1: P(q.T1) }, { rideDist: sg.K }));
+  }
+  return w;
+}
+
+function rider(w, from, v0, grav) {
+  const mv = new Movement(w), p = new Player();
+  p.gravityScale = grav;
+  p.reset([from.lat, from.y + 1, -from.z], 0);
+  p.velocity = [0, MOVE.jumpImpulse, -v0];
+  const step = () => {
+    if (!p.onGround) p.yaw = Math.atan2(-p.velocity[0], -p.velocity[2]);
+    const a = surfAssist(p);
+    mv.tick(p, { forward: a ? a.forward : 0, side: a ? a.side : 0, jump: false, autoHop: false }, 0.01);
+  };
+  return { p, step };
+}
+
+// Where a nominal rider is shortly after leaving the last segment (local frame).
+function flyOff(segs, from, grav, v0 = 360) {
+  const w = surfWorld(segs);
+  const end = segs[segs.length - 1].pts;
+  const ux = end.T1[0] - end.T0[0], uz = end.T1[2] - end.T0[2], ul = Math.hypot(ux, uz) || 1;
+  const { p, step } = rider(w, from, v0, grav);
+  let left = -1;
+  for (let t = 0; t < 6000; t++) {
+    step();
+    if (p.onGround) return null;
+    const x = p.origin[0], z = -p.origin[2];
+    const past = ((x - end.T1[0]) * ux + (z - end.T1[2]) * uz) / ul;
+    if (past > 0 && !p.surfing && left < 0) left = t;
+    if (left >= 0) {
+      const hs = Math.hypot(p.velocity[0], p.velocity[2]);
+      if (past > Math.max(110, hs * 0.12)) return { pos: [x, p.origin[1], z], vel: [p.velocity[0], p.velocity[1], -p.velocity[2]] };
+    }
+    if (p.origin[1] < end.T1[1] - 3000) return null;
+  }
+  return null;
+}
+
+// Same, for every test entry speed: mean position / heading, lowest height.
+const ENTRIES = [[285, -50], [340, 50], [400, -25], [470, 25], [340, -50], [400, 50], [540, 0]]; // speed, lateral offset
+function flyOffAll(segs, from, grav) {
+  const res = ENTRIES.map(([v, dx]) => flyOff(segs, { ...from, lat: from.lat + dx }, grav, v)).filter(Boolean);
+  if (res.length < ENTRIES.length - 1) return null;
+  const m = (f) => res.reduce((a, r) => a + f(r), 0) / res.length;
+  const vx = m(r => r.vel[0] / Math.hypot(r.vel[0], r.vel[2])), vz = m(r => r.vel[2] / Math.hypot(r.vel[0], r.vel[2]));
+  return { pos: [m(r => r.pos[0]), Math.min(...res.map(r => r.pos[1])), m(r => r.pos[2])], vel: [vx, 0, vz] };
+}
+
+// Fly the section at several entry speeds; return [x, z] touchdown points on
+// a slab landDrop below the lowest real exit.
+function simulateSurf(segs, from, landDrop, grav) {
+  const w = surfWorld(segs);
+  const end = segs[segs.length - 1].pts;
+  const ux = end.T1[0] - end.T0[0], uz = end.T1[2] - end.T0[2], ul = Math.hypot(ux, uz) || 1;
+  const flights = [];
+  for (const [v0, dx] of ENTRIES) {
+    const { p, step } = rider(w, { ...from, lat: from.lat + dx }, v0, grav);
+    const path = [];
+    for (let t = 0; t < 8000; t++) {
+      step();
+      if (p.onGround) break;
+      const x = p.origin[0], z = -p.origin[2];
+      if (((x - end.T1[0]) * ux + (z - end.T1[2]) * uz) / ul > 0 && !p.surfing) path.push([x, p.origin[1], z]);
+      if (path.length > 300 || p.origin[1] < end.T1[1] - 4000) break;
+    }
+    if (path.length > 20) { path.v0 = v0; flights.push(path); }
+  }
+  const out = [];
+  if (!flights.length) return { touch: out, landY: end.T1[1] - 600 };
+  const y = Math.min(...flights.map(f => f[0][1])) - landDrop;
+  for (const f of flights) {
+    for (let i = 1; i < f.length; i++) if (f[i - 1][1] >= y && f[i][1] < y) { out.push([f[i][0], f[i][2], f.v0]); break; }
+  }
+  return { touch: out, landY: y };
+}
+
+// push a ramp's base edges down to `yb` along its faces (keeps them planar)
+function extendRamp(pts, yb) {
+  for (const e of ['0', '1']) {
+    const T = pts['T' + e];
+    for (const sd of ['L', 'R']) {
+      const P = pts[sd + e];
+      if (P[1] <= yb) continue;
+      const k = (T[1] - yb) / (T[1] - P[1]);
+      pts[sd + e] = [T[0] + (P[0] - T[0]) * k, yb, T[2] + (P[2] - T[2]) * k];
+    }
+  }
+}
+

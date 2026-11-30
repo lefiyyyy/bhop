@@ -1,7 +1,7 @@
 // Autopilot that plays every bhop course with the real movement code to prove
 // the courses are completable. node tests/bot.test.mjs [mapId]
 import { CollisionWorld, boxBrush, brushForBlock, rampBrushFromPoints } from '../src/physics/collision.js';
-import { Movement, Player, MOVE, airTime } from '../src/physics/movement.js';
+import { Movement, Player, MOVE, airTime, surfAssist } from '../src/physics/movement.js';
 import { MAPS, SURF_MAPS, TUTORIAL, buildCourse, dailyDef } from '../src/world/maps.js';
 
 const DT = 0.01;
@@ -25,7 +25,7 @@ function runMap(def, maxSeconds = 300) {
     w.add(br);
     if (b.kind === 'fragile') fragile.push({ br, t: -1 });
   }
-  for (const r of d.ramps) w.add(rampBrushFromPoints(r.pts));
+  for (const r of d.ramps) w.add(rampBrushFromPoints(r.pts, { rideDist: r.rideDist }));
   for (const sd of d.solids || []) w.add(boxBrush(sd.min, sd.max));
   const ladders = d.ladders || [];
   const mv = new Movement(w);
@@ -39,7 +39,7 @@ function runMap(def, maxSeconds = 300) {
     d.path.forEach((pt, i) => { const dd = (pt[0] - cx) ** 2 + (pt[2] - cz) ** 2; if (dd < bd) { bd = dd; best = i; } });
     return best;
   });
-  let flip = 1;
+  let flip = 1, inSurf = false;
   let boostHold = 0;
   let maxSpeed = 0;
   for (let tick = 0; tick < maxSeconds * 100; tick++) {
@@ -53,15 +53,19 @@ function runMap(def, maxSeconds = 300) {
     maxSpeed = Math.max(maxSpeed, sp);
     let forward = 0, side = 0;
     const surfing = p.surfing && p.surfNormal && !p.onGround;
-    if (surfing) {
-      // look along the ridge and hold strafe into the face
-      const n = p.surfNormal;
-      let rx = -n[2], rz = n[0];
-      if (rx * p.velocity[0] + rz * p.velocity[2] < 0) { rx = -rx; rz = -rz; }
-      p.yaw = yawOf(rx, rz);
-      const into = -(n[0] * Math.cos(p.yaw) + n[2] * -Math.sin(p.yaw));
-      // same lean as the game's surf assist: only while sliding down the face
-      side = (into > 0 ? 1 : -1) * Math.max(0, Math.min(1, (-0.13 * sp - p.velocity[1]) / 40));
+    if (surfing) inSurf = true;
+    if (p.onGround) inSurf = false;
+    if (!surfing && !p.onGround && tgt.ramp != null && d.path[target - 1] && d.path[target - 1].ramp == null) {
+      // jumping onto the first ramp of a section: straight, hands off (like the builder's riders)
+      p.yaw = yawOf(p.velocity[0], p.velocity[2]);
+    } else if (inSurf && !surfing) {
+      // between ramps and off the last one: let go and fly, like a player (and the builder's simulation)
+      p.yaw = yawOf(p.velocity[0], p.velocity[2]);
+    } else if (surfing) {
+      // look along the flight and lean into the face, exactly like the game's assist
+      p.yaw = yawOf(p.velocity[0], p.velocity[2]);
+      const a = surfAssist(p);
+      if (a) { forward = a.forward; side = a.side; }
     } else if (boostHold > 0) { boostHold--; forward = 1; }
     else if (p.onGround || sp < 60) {
       p.yaw = want; forward = 1;
@@ -108,6 +112,7 @@ function runMap(def, maxSeconds = 300) {
       if (!jump && gb.landing && (ax < gb.min[0] || ax > gb.max[0] || az < gb.min[2] || az > gb.max[2])) { jump = true; forward = 1; }
     }
     mv.tick(p, { forward, side, jump, autoHop: true, ladder }, DT);
+    if (p.onGround && p.groundBrush && p.groundBrush.landing) { const hs = p.horizontalSpeed(); if (hs > 400) { p.velocity[0] *= 400 / hs; p.velocity[2] *= 400 / hs; } }
     if (process.env.TRACE && tick < +process.env.TRACE && tick >= +(process.env.FROM||0) && tick % (+process.env.EVERY||5) === 0) console.log(tick, p.velocity.map(Math.round).join('/'), p.origin.map(Math.round).join(','), 'v', Math.round(sp), 'g', p.onGround, 'tgt', target, tgt.map(Math.round).join(','), 'f', forward, 's', side, 'yaw', p.yaw.toFixed(2));
     // fragile simulation
     for (const f of fragile) {
@@ -151,6 +156,7 @@ function runMap(def, maxSeconds = 300) {
       if (process.env.TRACE) console.log('FAIL at tick', tick, 'target', target);
       fails++; if (process.env.BOTDBG) console.log("fail at", p.origin.map(Math.round), "target", target, "pt", d.path[target] && d.path[target].map(Math.round), "kill", killY);
       p.reset(cpSpawn.pos, cpSpawn.yaw);
+      inSurf = false;
       target = cpPathIdx + 1;
       for (const f of fragile) { f.br.active = true; f.t = -1; }
       if (fails > 60) break;
@@ -177,7 +183,7 @@ function overlaps(def) {
   return issues;
 }
 
-const defs = [TUTORIAL, ...MAPS, dailyDef()].filter(d => !only || d.id === only);
+const defs = [TUTORIAL, ...MAPS, ...SURF_MAPS, dailyDef()].filter(d => !only || d.id === only);
 let bad = 0;
 for (const def of defs) {
   const ov = overlaps(def);
@@ -187,4 +193,3 @@ for (const def of defs) {
   console.log(`${def.id.padEnd(18)} ${r.ok ? 'OK  ' : 'FAIL'} ${JSON.stringify(r)}`);
 }
 console.log(bad ? `\n${bad} course(s) not completed by the bot` : '\nall courses completed');
-void SURF_MAPS;

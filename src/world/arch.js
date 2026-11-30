@@ -179,6 +179,7 @@ export function buildArchPart(level, part, mats) {
     const solidBlk = blk.stemTo != null ? { ...blk, min: [blk.min[0], blk.stemTo, blk.min[2]] } : blk;
     const brush = brushForBlock(solidBlk, { kind: blk.kind, material: blk.mat, data: blk.data || null });
     blk.brush = brush;
+    if (blk.landing) brush.landing = true;
     brush.center = [(blk.min[0] + blk.max[0]) / 2, blk.max[1], (blk.min[2] + blk.max[2]) / 2];
     level.world.add(brush);
     out.brushes.push(brush);
@@ -222,7 +223,7 @@ export function buildArchPart(level, part, mats) {
   }
   // surf ramps: collidable prisms, faces in the ramp material, a glowing ridge line
   for (const r of part.ramps || []) {
-    const brush = rampBrushFromPoints(r.pts, { kind: 'solid', material: 'ramp' });
+    const brush = rampBrushFromPoints(r.pts, { kind: 'solid', material: 'ramp', rideDist: r.rideDist });
     level.world.add(brush);
     out.brushes.push(brush);
     for (const p of brushPolygons(brush)) bucket('ramp').addPoly(p.verts, p.normal);

@@ -321,52 +321,47 @@ export const LEGACY_MAPS = [
 ];
 
 export const SURF_MAPS = [
+  // giant surf: long mega ramps, curves and ramp-to-ramp transfers, braking decks between rooms
   {
-    id: 's01', name: 'Glide', theme: 'w_toys', tier: 'surf', seed: 2101, surf: true, goldTime: 33,
-    build: (b) => {
-      b.start();
-      b.surf({ ramps: 3, length: [1300, 1700], drop: [120, 180], flipChance: 0 });
-      b.surfCheckpoint();
-      b.surf({ ramps: 3, length: [1400, 1800], drop: [140, 200], flipChance: 0.3 });
-      b.surfCheckpoint();
-      b.surf({ ramps: 4, length: [1400, 1900], drop: [150, 210], flipChance: 0.4 });
-      b.surfFinish();
+    id: 's01', name: 'Glide', style: 'toys', tier: 'surf', seed: 2101, surf: true, flow: false, goldTime: 60,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.line(2, { D: 205, size: 150 }).surf(3, { mega: true }));
+      c.stage({}, s => s.line(2, { D: 205, size: 150 }).surf(3, { mega: true, curve: 0.35 }));
+      c.stage({}, s => s.line(2, { D: 205, size: 150 }).surf(4, { mega: true, transfer: true }));
+      c.finish();
     },
   },
   {
-    id: 's02', name: 'Petal Wave', theme: 'w_sakura', tier: 'surf', seed: 2202, surf: true, goldTime: 37.5,
-    build: (b) => {
-      b.start();
-      b.surf({ ramps: 4, length: [1500, 2100], drop: [150, 230], flipChance: 0.4, slope: 0.14 });
-      b.surfCheckpoint();
-      b.surf({ ramps: 4, length: [1600, 2200], drop: [160, 240], flipChance: 0.5, slope: 0.14 });
-      b.surfCheckpoint();
-      b.surf({ ramps: 5, length: [1500, 2200], drop: [170, 250], flipChance: 0.5, slope: 0.15 });
-      b.surfFinish();
+    id: 's02', name: 'Petal Wave', style: 'sakura', tier: 'surf', seed: 2202, surf: true, flow: false, goldTime: 63,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.line(2, { D: 205, size: 150 }).surf(4, { mega: true, curve: 0.3 }));
+      c.stage({}, s => s.line(2, { D: 205, size: 150 }).surf(5, { mega: true, transfer: true }));
+      c.stage({}, s => s.line(2, { D: 205, size: 150 }).surf(4, { mega: true }));
+      c.finish();
     },
   },
   {
-    id: 's03', name: 'Icefall', theme: 'w_frost', tier: 'surf', seed: 2303, surf: true, goldTime: 38,
-    build: (b) => {
-      b.start();
-      b.surf({ ramps: 4, length: [1600, 2300], drop: [170, 250], flipChance: 0.5, halfBase: 256, height: 380 });
-      b.surfCheckpoint();
-      b.surf({ ramps: 5, length: [1600, 2300], drop: [180, 260], flipChance: 0.55, halfBase: 256, height: 380 });
-      b.surfCheckpoint();
-      b.surf({ ramps: 5, length: [1700, 2400], drop: [180, 270], flipChance: 0.6, halfBase: 240, height: 360, slope: 0.15 });
-      b.surfFinish();
+    id: 's03', name: 'Icefall', style: 'frost', tier: 'surf', seed: 2303, surf: true, flow: false, goldTime: 98,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.line(2, { D: 205, size: 150 }).surf(3, { mega: true, transfer: true }));
+      c.stage({}, s => s.line(2, { D: 205, size: 150 }).surf(4, { mega: true, curve: 0.3 }));
+      c.stage({}, s => s.line(2, { D: 205, size: 150 }).surf(6, { transfer: true }));
+      c.stage({}, s => s.line(2, { D: 205, size: 150 }).surf(4, { mega: true }));
+      c.finish();
     },
   },
   {
-    id: 's04', name: 'Molten Slide', theme: 'w_volcano', tier: 'surf', seed: 2404, surf: true, goldTime: 29,
-    build: (b) => {
-      b.start();
-      b.surf({ ramps: 5, length: [1700, 2500], drop: [180, 280], flipChance: 0.6, halfBase: 240, height: 360, slope: 0.15 });
-      b.surfCheckpoint();
-      b.surf({ ramps: 5, length: [1800, 2600], drop: [200, 300], flipChance: 0.6, halfBase: 224, height: 340, slope: 0.16 });
-      b.surfCheckpoint();
-      b.surf({ ramps: 6, length: [1800, 2600], drop: [200, 300], flipChance: 0.65, halfBase: 224, height: 340, slope: 0.17 });
-      b.surfFinish();
+    id: 's04', name: 'Molten Slide', style: 'volcano', tier: 'surf', seed: 2404, surf: true, flow: false, goldTime: 100,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.line(2, { D: 205, size: 150 }).surf(5, { mega: true }));
+      c.stage({}, s => s.line(2, { D: 205, size: 150 }).surf(4, { mega: true, transfer: true }));
+      c.stage({}, s => s.line(2, { D: 205, size: 150 }).surf(5, { mega: true, curve: 0.3 }));
+      c.stage({}, s => s.line(2, { D: 205, size: 150 }).surf(6, { mega: true, transfer: true }));
+      c.finish();
     },
   },
 ];
@@ -423,6 +418,7 @@ export function buildCourse(def) {
     def.build(c);
     data = c.build();
     data.style = def.style;
+    data.surfStats = c.surfStats || [];
   } else {
     const b = new CourseBuilder(def);
     def.build(b);

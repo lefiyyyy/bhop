@@ -367,7 +367,7 @@ export class Movement {
       const n = tr.normal;
       if (n[1] > 0.7) blocked |= 1;
       if (n[1] === 0) blocked |= 2;
-      if (n[1] > 0.05 && n[1] < this.params.minWalkNormal) { p.surfing = true; p.surfNormal = [n[0], n[1], n[2]]; }
+      if (n[1] > 0.05 && n[1] < this.params.minWalkNormal) { p.surfing = true; p.surfNormal = [n[0], n[1], n[2]]; p.surfBrush = tr.brush; }
       if (tr.brush && tr.brush.kind === 'bouncy' && n[1] > 0.7 && v[1] < -200) {
         // bounce pad handled by game layer through events
         p.events.push('bounce');
@@ -433,7 +433,7 @@ export class Movement {
     if (tr.fraction === 1 || tr.normal[1] < P.minWalkNormal) {
       p.onGround = false;
       p.groundBrush = null;
-      if (tr.fraction < 1 && tr.normal[1] > 0.05) { p.surfing = true; p.surfNormal = [tr.normal[0], tr.normal[1], tr.normal[2]]; }
+      if (tr.fraction < 1 && tr.normal[1] > 0.05) { p.surfing = true; p.surfNormal = [tr.normal[0], tr.normal[1], tr.normal[2]]; p.surfBrush = tr.brush; }
     } else {
       p.onGround = true;
       p.groundBrush = tr.brush;
@@ -449,4 +449,31 @@ export class Movement {
 export function airTime(v, gravityScale = 1) {
   const g = MOVE.gravity * gravityScale;
   return (v / g) * (1 + 1 / Math.sqrt(MOVE.fallGravity));
+}
+
+// Surf assist: lean into the ramp face by strafing perpendicular to the flight
+// (the way surfers gain speed), only while sinking faster than the ridge
+// descends, so the rider holds a steady line and keeps accelerating.
+// Returns { forward, side } in the player's yaw frame, or null when not surfing.
+export function surfAssist(p) {
+  if (p.onGround || !p.surfing || !p.surfNormal || p.surfNormal[1] >= MOVE.minWalkNormal) return null;
+  const n = p.surfNormal, v = p.velocity;
+  const hs = Math.hypot(v[0], v[2]) || 1, ux = v[0] / hs, uz = v[2] / hs;
+  let wx = -n[0], wz = -n[2];
+  const d = wx * ux + wz * uz;
+  wx -= d * ux; wz -= d * uz;
+  const wl = Math.hypot(wx, wz);
+  if (wl < 1e-4) return null;
+  wx /= wl; wz /= wl;
+  const b = p.surfBrush;
+  const slope = (b && b.rampSlope != null) ? b.rampSlope : 0.13;
+  let k = Math.max(0, Math.min(1, (-slope * hs - v[1]) / 40));
+  if (b && b.rideDist && b.ridge) {
+    // hold the rider line: push harder when drifting down the face, ease off near the ridge
+    const [A, B] = b.ridge, ax = B[0] - A[0], az = B[2] - A[2], al = Math.hypot(ax, az) || 1;
+    const dist = Math.abs(((p.origin[0] - A[0]) * az - (p.origin[2] - A[2]) * ax) / al);
+    k = Math.max(0, Math.min(1, 0.5 + (dist - b.rideDist) / 70 + (-slope * hs - v[1]) / 90));
+  }
+  const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
+  return { forward: (wx * -sy + wz * -cy) * k, side: (wx * cy + wz * -sy) * k };
 }
