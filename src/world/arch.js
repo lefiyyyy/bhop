@@ -190,8 +190,9 @@ export function buildArchPart(level, part, mats) {
     }
     if (blk.shape) {
       // hexagonal / round pillar: open side shell + polygon top
-      const sides = blk.shape === 'hex' ? 6 : 12;
-      const r = Math.min(blk.max[0] - blk.min[0], blk.max[2] - blk.min[2]) / 2 / Math.cos(Math.PI / sides);
+      const sides = blk.shape === 'hex' ? 6 : blk.shape === 'diamond' ? 4 : 12;
+      const half = Math.min(blk.max[0] - blk.min[0], blk.max[2] - blk.min[2]) / 2;
+      const r = blk.shape === 'diamond' ? half * 1.25 : half / Math.cos(Math.PI / sides);
       const cx = (blk.min[0] + blk.max[0]) / 2, cz = (blk.min[2] + blk.max[2]) / 2;
       const y0 = blk.stemTo != null ? blk.stemTo : blk.min[1], y1 = blk.max[1];
       const h = y1 - y0;

@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { Movement, Player, EYE_HEIGHT, HULL_MINS, HULL_MAXS, MOVE, surfAssist } from '../physics/movement.js';
+import { Movement, Player, EYE_HEIGHT, HULL_MINS, HULL_MAXS, MOVE, surfAssist, aimLaunch } from '../physics/movement.js';
 import { Level } from '../world/level.js';
 import { Sky } from '../world/sky.js';
 import { THEMES } from '../world/themes.js';
@@ -315,8 +315,15 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- loop
+  // brief bullet time for the big launches
+  slowMo(scale, hold) { this.timeScale = scale; this.slowT = hold; }
+
   frame(dtReal) {
-    const dt = Math.min(dtReal, 0.1);
+    if (this.timeScale == null) this.timeScale = 1;
+    if (this.slowT > 0) this.slowT -= Math.min(dtReal, 0.1);
+    else this.timeScale = Math.min(1, this.timeScale + Math.min(dtReal, 0.1) * 1.8);
+    if (this.state !== 'play') this.timeScale = 1;
+    const dt = Math.min(dtReal, 0.1) * this.timeScale;
     this.time += dt;
     this._fps(dtReal);
     const s = Save.s;
@@ -862,6 +869,26 @@ export class Game {
           this.effects.fountain(b.pos[0], b.pos[1], b.pos[2], '#00ffd0', 16);
           this.fovBoost += 8;
           this.shake = Math.max(this.shake, 0.25);
+        }
+      }
+    }
+    // flight rings + surf end gates: aimed arcs into the sky (slow-mo on the big ones)
+    this.launchCool = Math.max(0, (this.launchCool || 0) - DT);
+    if (!this.endless && d.launchers && !this.launchCool) {
+      for (const L of d.launchers) {
+        const cy = o[1] + 36;
+        if (o[0] > L.min[0] && o[0] < L.max[0] && o[2] > L.min[2] && o[2] < L.max[2] && cy > L.min[1] && cy < L.max[1]) {
+          const soar = L.kind === 'gate' && this.input.jumpHeld() ? 240 : 0;
+          aimLaunch(p, L.target, L.apex + soar);
+          this.launchCool = 0.7;
+          Audio.boost(); Audio.pad();
+          const col = L.kind === 'gate' ? '#ffd23c' : '#5ff7ff';
+          this.effects.ring(L.pos[0], L.pos[1], L.pos[2], col, 30, L.r * 2.2, 18, 0.7);
+          this.effects.fountain(o[0], o[1], o[2], col, L.kind === 'gate' ? 40 : 22);
+          this.fovBoost += L.kind === 'gate' ? 18 : 11;
+          this.shake = Math.max(this.shake, L.kind === 'gate' ? 0.55 : 0.32);
+          if (L.slowmo || soar) this.slowMo(0.32, 0.4);
+          break;
         }
       }
     }

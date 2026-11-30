@@ -1,7 +1,7 @@
 // Autopilot that plays every bhop course with the real movement code to prove
 // the courses are completable. node tests/bot.test.mjs [mapId]
 import { CollisionWorld, boxBrush, brushForBlock, rampBrushFromPoints } from '../src/physics/collision.js';
-import { Movement, Player, MOVE, airTime, surfAssist } from '../src/physics/movement.js';
+import { Movement, Player, MOVE, airTime, surfAssist, aimLaunch } from '../src/physics/movement.js';
 import { MAPS, SURF_MAPS, TUTORIAL, buildCourse, dailyDef } from '../src/world/maps.js';
 
 const DT = 0.01;
@@ -39,7 +39,7 @@ function runMap(def, maxSeconds = 300) {
     d.path.forEach((pt, i) => { const dd = (pt[0] - cx) ** 2 + (pt[2] - cz) ** 2; if (dd < bd) { bd = dd; best = i; } });
     return best;
   });
-  let flip = 1, inSurf = false;
+  let flip = 1, inSurf = false, launched = false, launchCool = 0;
   let boostHold = 0;
   let maxSpeed = 0;
   for (let tick = 0; tick < maxSeconds * 100; tick++) {
@@ -55,7 +55,11 @@ function runMap(def, maxSeconds = 300) {
     const surfing = p.surfing && p.surfNormal && !p.onGround;
     if (surfing) inSurf = true;
     if (p.onGround) inSurf = false;
-    if (!surfing && !p.onGround && tgt.ramp != null && d.path[target - 1] && d.path[target - 1].ramp == null) {
+    if (p.onGround) launched = false;
+    if (launched) {
+      // thrown by a ring / gate: the arc is aimed, just ride it
+      p.yaw = yawOf(p.velocity[0], p.velocity[2]);
+    } else if (!surfing && !p.onGround && tgt.ramp != null && d.path[target - 1] && d.path[target - 1].ramp == null) {
       // jumping onto the first ramp of a section: straight, hands off (like the builder's riders)
       p.yaw = yawOf(p.velocity[0], p.velocity[2]);
     } else if (inSurf && !surfing) {
@@ -136,6 +140,16 @@ function runMap(def, maxSeconds = 300) {
           const kb = d.path.findIndex(pt => Math.abs(pt[0] - b.pos[0]) < 1 && Math.abs(pt[2] - b.pos[2]) < 1); if (kb >= target - 1) target = kb + 1; }
       }
     }
+    launchCool = Math.max(0, launchCool - DT);
+    for (const L of d.launchers || []) {
+      const cy = o[1] + 36;
+      if (!launchCool && o[0] > L.min[0] && o[0] < L.max[0] && o[2] > L.min[2] && o[2] < L.max[2] && cy > L.min[1] && cy < L.max[1]) {
+        aimLaunch(p, L.target, L.apex); launched = true; launchCool = 0.7; inSurf = false;
+        const k = d.path.findIndex(pt => Math.abs(pt[0] - L.target[0]) < 2 && Math.abs(pt[2] - L.target[2]) < 2);
+        if (k >= target) target = k;
+        break;
+      }
+    }
     for (const pd of d.pads) {
       if (o[0] > pd.min[0] - 10 && o[0] < pd.max[0] + 10 && o[2] > pd.min[2] - 10 && o[2] < pd.max[2] + 10 && o[1] >= pd.min[1] - 2 && o[1] < pd.max[1] && p.velocity[1] < pd.power * 0.8) {
         p.velocity[1] = pd.power; p.onGround = false;
@@ -156,7 +170,7 @@ function runMap(def, maxSeconds = 300) {
       if (process.env.TRACE) console.log('FAIL at tick', tick, 'target', target);
       fails++; if (process.env.BOTDBG) console.log("fail at", p.origin.map(Math.round), "target", target, "pt", d.path[target] && d.path[target].map(Math.round), "kill", killY);
       p.reset(cpSpawn.pos, cpSpawn.yaw);
-      inSurf = false;
+      inSurf = false; launched = false;
       target = cpPathIdx + 1;
       for (const f of fragile) { f.br.active = true; f.t = -1; }
       if (fails > 60) break;

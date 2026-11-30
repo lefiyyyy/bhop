@@ -370,6 +370,12 @@ export function pillarBrush(cx, cz, radius, sides, y0, y1, rot = 0, opts = {}) {
 
 // Collision brush for an authored block (box, or hex/round pillar caps).
 export function brushForBlock(blk, opts = {}) {
+  if (blk.shape === 'diamond') {
+    // a square turned 45°: corners point along the axes
+    const cx = (blk.min[0] + blk.max[0]) / 2, cz = (blk.min[2] + blk.max[2]) / 2;
+    const r = Math.min(blk.max[0] - blk.min[0], blk.max[2] - blk.min[2]) / 2 * 1.25;
+    return pillarBrush(cx, cz, r, 4, blk.min[1], blk.max[1], 0, opts);
+  }
   if (blk.shape === 'hex' || blk.shape === 'round') {
     const cx = (blk.min[0] + blk.max[0]) / 2, cz = (blk.min[2] + blk.max[2]) / 2;
     const r = Math.min(blk.max[0] - blk.min[0], blk.max[2] - blk.min[2]) / 2;

@@ -109,6 +109,7 @@ export class Level {
 
     this._buildZones();
     this._buildBoosters();
+    this._buildLaunchers();
     this._buildCoins();
     this._buildCores();
     this._buildTargets();
@@ -443,6 +444,25 @@ export class Level {
       v.ringMat.color.copy(c).multiplyScalar(2.5);
       v.beamMat.uniforms.uColor.value.copy(c);
       v.curtain.mat.uniforms.uColor.value.copy(c);
+    }
+  }
+
+  // flight rings (cyan) and surf end gates (gold): spinning glowing hoops
+  _buildLaunchers() {
+    this.launchMeshes = [];
+    for (const L of this.data.launchers || []) {
+      const gate = L.kind === 'gate';
+      const geo = new THREE.TorusGeometry(L.r, gate ? 15 : 9, 10, 56);
+      const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(gate ? '#ffbf1a' : '#1fd6ff').multiplyScalar(1.15), toneMapped: false });
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(L.pos[0], L.pos[1], L.pos[2]);
+      m.rotation.order = 'YXZ';
+      m.rotation.y = Math.atan2(L.dir[0], L.dir[1]);
+      const inner = new THREE.Mesh(new THREE.CircleGeometry(L.r * 0.96, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(gate ? '#ffb020' : '#2fd0ff'), transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      m.add(inner);
+      this.group.add(m);
+      this.launchMeshes.push(m);
+      this.disposables.push(geo, mat, inner.geometry, inner.material);
     }
   }
 
@@ -882,6 +902,15 @@ export class Level {
   }
 
   update(dt, camPos) {
+    if (this.launchMeshes) {
+      this._lt = (this._lt || 0) + dt;
+      for (let i = 0; i < this.launchMeshes.length; i++) {
+        const m = this.launchMeshes[i];
+        m.rotation.z += dt * 0.9;
+        const k = 1 + Math.sin(this._lt * 4 + i) * 0.05;
+        m.scale.set(k, k, k);
+      }
+    }
     this.time += dt;
     const t = this.time;
     for (const fn of this.animated) fn(t);

@@ -468,7 +468,14 @@ export const ARCH_TUTORIAL = {
       .tip('FALLING BLOCKS! They drop after you land, so keep hopping', 'FALLING BLOCKS! They drop after you land, so keep hopping')
       .sinkers(4, { D: 200, size: 150 }));
     c.stage({}, s => s
-      .tip('SURF RAMP! Land on its slope and ride it. Hold {A} or {D} TOWARD the ramp to stick', 'SURF RAMP! Land on its slope and ride it. You stick to it automatically, just look ahead')
+      .tip('FLIGHT RING! Hop through the glowing ring and it throws you onto the next platform', 'FLIGHT RING! Hop through the glowing ring and it throws you onto the next platform')
+      .line(2, { D: 185, size: 150 })
+      .ring({ far: 700, dy: 120, side: 0, size: 210 })
+      .ring({ far: 780, dy: -90, side: 110, size: 210 })
+      .tip('SKETCHY PILLARS! Tiny tops at odd heights. Keep hopping, don\'t stop', 'SKETCHY PILLARS! Tiny tops at odd heights. Keep hopping, don\'t stop')
+      .pillars(4, { D: 190, size: 112, amp: 60 }));
+    c.stage({}, s => s
+      .tip('SURF RAMP! Land on the slope and ride it down. At the end the GOLD GATE fires you into the sky: hold {SPACE} to fly higher', 'SURF RAMP! Land on the slope and ride it down. At the end the GOLD GATE fires you into the sky: hold {JUMP} to fly higher')
       .line(2, { D: 185, size: 150 })
       .surf(1));
     c.turn('right');

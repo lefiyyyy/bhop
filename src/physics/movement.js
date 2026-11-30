@@ -477,3 +477,19 @@ export function surfAssist(p) {
   const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
   return { forward: (wx * -sy + wz * -cy) * k, side: (wx * cy + wz * -sy) * k };
 }
+
+// Aimed launch (rings, surf end gates): a ballistic arc from where the player
+// is to `target`, peaking at `apexY`. Rise at g, fall at g * fallGravity.
+export function aimLaunch(p, target, apexY) {
+  const g = MOVE.gravity * (p.gravityScale || 1), gf = g * MOVE.fallGravity;
+  const o = p.origin;
+  const apex = Math.max(apexY, o[1] + 60, target[1] + 60);
+  const vy = Math.sqrt(2 * g * (apex - o[1]));
+  const T = vy / g + Math.sqrt(2 * (apex - target[1]) / gf);
+  p.velocity[0] = (target[0] - o[0]) / T;
+  p.velocity[1] = vy;
+  p.velocity[2] = (target[2] - o[2]) / T;
+  p.onGround = false;
+  p.groundBrush = null;
+  return T;
+}

@@ -40,6 +40,7 @@ export class RoomCourse {
     this.boosters = [];
     this.pads = [];
     this.ramps = [];
+    this.launchers = [];
     this.tips = [];
     this.path = [];
     this.checkpoints = [];
@@ -296,10 +297,15 @@ export class RoomCourse {
     fn(stage);
     // flow: past the warm-up room every stage also climbs or dives
     if (this.def.flow !== false && this.def.id !== 'tutorial' && this.stageNo > 1 && stage.tail !== 0 && !stage.surfEnd) {
-      const k = this.stageNo % 3;
-      if (k === 2) stage.pad({ D: 205, size: 152, rise: 150, landD: 245, land: 200 });
-      else if (k === 0 && stage.y >= 3 * 46) stage.drop(3, { D: 210, size: 132, fall: 46, amp: 55 });
-      else if (k === 1) stage.boost({ D: 200, size: 150, gapD: 430, land: 230 });
+      // a seeded surprise per room: you never know what comes next
+      const pool = ['pad', 'boost', 'rings', 'pillars', 'rings', 'pillars', 'stairs'];
+      if (stage.y >= 3 * 46) pool.push('drop', 'drop');
+      const pick = pool[Math.floor(this.rng.float(0, pool.length - 0.001))];
+      if (pick === 'pad') stage.pad({ D: 205, size: 152, rise: 150, landD: 245, land: 200 });
+      else if (pick === 'drop') stage.drop(3, { D: 210, size: 132, fall: 46, amp: 55 });
+      else if (pick === 'boost') stage.boost({ D: 200, size: 150, gapD: 430, land: 230 });
+      else if (pick === 'rings') stage.rings(this.rng.chance(0.5) ? 1 : 2);
+      else if (pick === 'pillars') stage.pillars(this.rng.chance(0.5) ? 4 : 5);
       else stage.stairs(3, { D: 200, size: 132, rise: 30, amp: 50 });
     }
     const L = stage.z + (stage.tail ? Math.max(120, stage.tail - 70) : 0) + X;
@@ -382,13 +388,15 @@ export class RoomCourse {
       const blk = { min: cap.min, max: cap.max, kind, mat: it.mat || (kind === 'fragile' ? 'fragile' : kind === 'ice' ? 'ice' : 'block'), cap: true };
       if (it.landing) blk.landing = true; // surf landing slab: run along it, then hop on
       const o = this.out;
-      const shaped = o && (o.shape === 'hex' || o.shape === 'round') && Math.abs(it.sx - it.sz) < 1 && !it.booster && !it.pad && kind !== 'fragile';
-      if (shaped) blk.shape = o.shape;
+      const shaped = (it.shape || (o && (o.shape === 'hex' || o.shape === 'round'))) && Math.abs(it.sx - it.sz) < 1 && !it.booster && !it.pad && kind !== 'fragile';
+      if (shaped) blk.shape = it.shape || o.shape;
       this.blocks.push(blk);
       if (!it.noPath) this.pathPoint(blk);
       if (kind !== 'fragile' && !it.noStem) {
         const pb = Math.min(this.pitBottom ?? -PIT, it.y - CAP - 8); // stems always hang below the cap
-        if (!o) {
+        if (!o && shaped) {
+          blk.stemTo = this.y + pb;
+        } else if (!o) {
           const inset = Math.min(10, s2x * 0.25, s2z * 0.25);
           this.solids.push({ ...this.box(it.x - s2x + inset, pb, it.z - s2z + inset, it.x + s2x - inset, it.y - CAP, it.z + s2z - inset), mat: 'stem' });
         } else if (o.stem === 'full') {
@@ -433,6 +441,12 @@ export class RoomCourse {
         pt.ramp = this.ramps.length - 1;
         this.path.push(pt);
       }
+    } else if (it.type === 'launch') {
+      // aimed launcher (flight ring / surf end gate): trigger box, arc target, apex
+      const b = this.box(it.c[0] - it.hx, it.c[1] - it.hy0, it.c[2] - it.hz, it.c[0] + it.hx, it.c[1] + it.hy1, it.c[2] + it.hz);
+      const d = this.dirLocal(Math.sin(it.psi || 0), Math.cos(it.psi || 0));
+      this.launchers.push({ min: b.min, max: b.max, pos: this.w(it.c[0], it.c[1], it.c[2]), target: this.w(it.target[0], it.target[1], it.target[2]),
+        apex: this.y + it.apex, kind: it.kind, r: it.r, dir: [d[0], d[2]], slowmo: !!it.slowmo });
     } else if (it.type === 'coin') {
       this.coins.push(this.w(it.pos[0], it.pos[1], it.pos[2]));
     } else if (it.type === 'ladder') {
@@ -507,7 +521,7 @@ export class RoomCourse {
       blocks: this.blocks, solids: this.solids, decor: this.decor, liquids: this.liquids, lamps: this.lamps, props: this.props, outdoor: !!this.out,
       signs: this.signs, arrows: this.arrows, ladders: this.ladders, ramps: this.ramps,
       checkpoints: this.checkpoints, coins: this.coins, cores: this.cores, targets: this.targets, boosters: this.boosters, pads: this.pads,
-      tips: this.tips, path: this.path, zones: this.zones, spawn: this.spawn,
+      tips: this.tips, path: this.path, zones: this.zones, spawn: this.spawn, launchers: this.launchers,
       failY: bmin[1] - 200, killBelow: this.killBelow, bounds: { min: bmin, max: bmax }, length: len,
     };
   }
@@ -809,25 +823,26 @@ export class StagePen {
     const { segs, extra, sim } = best;
     for (const sg of segs) { this.items.push(sg); this.top = Math.max(this.top, sg.pts.T0[1]); }
     this.items.push(...extra);
-    // landing slab: fly the whole section at several entry speeds, put the
-    // slab where they come down
-    const touch = sim.touch;
-    this.y = Math.round(sim.landY);
-    const last = segs[segs.length - 1].pts.T1;
-    let zA, zB, xc;
-    if (touch.length) {
-      zA = Math.max(Math.min(...touch.map(t => t[1])) - 300, Math.max(...segs.slice(-3).map(sg => Math.max(sg.pts.T1[2], sg.pts.L1[2], sg.pts.R1[2]))) + 60);
-      zB = Math.max(...touch.map(t => t[1])) + 150;
-      xc = touch.reduce((a, t) => a + t[0], 0) / touch.length;
-    } else {
-      zA = last[2] + 200; zB = last[2] + 700; xc = last[0];
-    }
-    (this.c.surfStats = this.c.surfStats || []).push(`${n}${transfer ? 't' : curve ? 'c' : ''}:${touch.length}/${ENTRIES.length}`);
-    const sz = Math.round(zB - zA), lz = (zA + zB) / 2;
-    const half = Math.max(land / 2, Math.max(...touch.map(t => Math.abs(t[0] - xc)), 0) + 100);
+    // END GATE: the last ramp ends in a glowing gate that throws you high into
+    // the sky in an aimed arc onto the landing deck (hold JUMP: even higher)
+    const lastSeg = segs[segs.length - 1].pts;
+    const faceK = segs[segs.length - 1].K, faceSide = segs[segs.length - 1].face;
+    const fDy = faceK * h / hb;
+    const ex = lastSeg.T1[0] - lastSeg.T0[0], ez = lastSeg.T1[2] - lastSeg.T0[2], el = Math.hypot(ex, ez) || 1;
+    const E = riderPoint(lastSeg, faceSide, faceK, fDy, el);
+    const ux = ex / el, uz = ez / el;
+    const far = mega ? 1500 : 1150;
+    this.y = Math.round(E[1] - (mega ? 420 : 320));
+    const dc = [E[0] + ux * far, E[2] + uz * far];
+    const deckL = 620, deckW = 520;
+    this.items.push({ type: 'launch', kind: 'gate', c: [E[0] + ux * 60, E[1] + 30, E[2] + uz * 60], hx: 430, hz: 430, hy0: 700, hy1: 260, r: 210,
+      target: [dc[0], this.y + 2, dc[1]], apex: E[1] + (mega ? 520 : 400), psi: Math.atan2(ux, uz), slowmo: true });
+    this.top = Math.max(this.top, E[1] + (mega ? 520 : 400) + 240 + 120);
+    (this.c.surfStats = this.c.surfStats || []).push(`${n}${transfer ? 't' : curve ? 'c' : ''}:${sim.touch.length}/${ENTRIES.length}`);
+    const zA = dc[1] - deckL / 2, zB = dc[1] + deckL / 2;
     // the deck reaches back to the room's centre line, so it joins the exit floor
-    const x0 = Math.min(xc - half, -160), x1 = Math.max(xc + half, 160);
-    this.items.push({ type: 'block', x: (x0 + x1) / 2, y: this.y, z: lz, sx: Math.round(x1 - x0), sz, mat: 'special', landing: true });
+    const x0 = Math.min(dc[0] - deckW / 2, -160), x1 = Math.max(dc[0] + deckW / 2, 160);
+    this.items.push({ type: 'block', x: (x0 + x1) / 2, y: this.y, z: dc[1], sx: Math.round(x1 - x0), sz: deckL, mat: 'special', landing: true });
     this.maxX = Math.max(this.maxX, Math.abs(x0), Math.abs(x1));
     this.x = 0;
     this.z = zB - 90;                 // braked to bhop speed: next hops measure from the far end
@@ -835,6 +850,39 @@ export class StagePen {
     this.surfEnd = true;
     this.lastSz = 180;
     this.afterRail = false;
+    return this;
+  }
+
+  // FLIGHT RING: hop off a block through a glowing ring and get thrown in a
+  // big arc onto a platform far ahead (higher, lower or off to the side)
+  ring({ far = null, dy = null, side = null, size = 170 } = {}) {
+    const r = this.c.rng;
+    far = far ?? Math.round(r.float(620, 900));
+    dy = dy ?? Math.round(r.float(-140, 220));
+    side = side ?? Math.round(r.float(-200, 200));
+    if (Math.abs(this.x + side) > 330) side = -side;
+    const takeY = this.y;
+    // the ring sits where a normal hop off this block passes
+    const c = [this.x, takeY + 80, this.z + this.lastSz / 2 + 110];
+    this.y += dy;
+    const it = this.place(this.x + side, far / DIST, size, { rise: dy, coin: null });
+    this.items.push({ type: 'launch', kind: 'ring', c, hx: 120, hz: 90, hy0: 90, hy1: 150, r: 92,
+      target: [it.x, this.y + 2, it.z], apex: Math.max(takeY, this.y) + 300 + Math.abs(dy) * 0.3, psi: Math.atan2(side, far) });
+    this.items.push({ type: 'coin', pos: [(c[0] + it.x) / 2, Math.max(takeY, this.y) + 280, (c[2] + it.z) / 2] });
+    this.top = Math.max(this.top, Math.max(takeY, this.y) + 300 + Math.abs(dy) * 0.3 + 120); // roofed rooms rise above the arc
+    this.tail = 240;
+    return this;
+  }
+
+  rings(n = 2) { for (let i = 0; i < n; i++) this.ring(); return this; }
+
+  // SKETCHY PILLARS: tiny round / diamond tops at uneven heights
+  pillars(n = 5, { D = 205, size = 84, amp = 80 } = {}) {
+    for (let i = 0; i < n; i++) {
+      const up = i % 3 === 1 ? 36 : i % 3 === 2 ? -30 : 0;
+      this.y += up;
+      this.place((i % 2 ? 1 : -1) * amp * (i % 4 < 2 ? 1 : 0.4), D, size, { rise: up, shape: i % 2 ? 'diamond' : 'round' });
+    }
     return this;
   }
 
