@@ -1,7 +1,8 @@
 // Renders + collides the architectural (enclosed) bhop maps built by rooms.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { boxBrush, brushPolygons, cross, dot3 } from '../physics/collision.js';
+import { boxBrush, brushForBlock, brushPolygons, cross, dot3 } from '../physics/collision.js';
+import { buildProps } from './props.js';
 import * as T from './textures.js';
 import { STYLES } from './themes.js';
 
@@ -35,6 +36,18 @@ function surface(styleId, slot, spec) {
 function blockMats(styleId, slot, spec) {
   const key = `archblock:${styleId}:${slot}`;
   if (matCache.has(key)) return matCache.get(key);
+  if (spec.photo) {
+    // open-sky worlds: photographic stone / wood / ice caps
+    const src = T.photoTexture(spec.photo);
+    const mk = (rep) => {
+      const map = src.map.clone(); map.needsUpdate = true; map.repeat.set(rep, rep);
+      const nrm = src.normalMap.clone(); nrm.needsUpdate = true; nrm.repeat.set(rep, rep);
+      return new THREE.MeshStandardMaterial({ map, normalMap: nrm, color: new THREE.Color(spec.tint || '#ffffff'), roughness: spec.rough ?? 0.6, metalness: 0 });
+    };
+    const res = { top: mk(1), side: mk(1) };
+    matCache.set(key, res);
+    return res;
+  }
   const top = T.blockTopTexture(spec.color, spec.edge, spec.glow || null);
   const side = T.blockSideTexture(spec.color, spec.edge);
   const mt = new THREE.MeshStandardMaterial({ map: top.map, roughness: 0.55, metalness: 0.1 });
@@ -159,8 +172,10 @@ export function buildArchPart(level, part, mats) {
   const caps = new Map();
   const capBucket = (k) => { if (!caps.has(k)) caps.set(k, new CapBucket()); return caps.get(k); };
 
+  const shapedTop = new Map(), shapedSide = new Map();
   for (const blk of part.blocks || []) {
-    const brush = boxBrush(blk.min, blk.max, { kind: blk.kind, material: blk.mat, data: blk.data || null });
+    const solidBlk = blk.stemTo != null ? { ...blk, min: [blk.min[0], blk.stemTo, blk.min[2]] } : blk;
+    const brush = brushForBlock(solidBlk, { kind: blk.kind, material: blk.mat, data: blk.data || null });
     blk.brush = brush;
     brush.center = [(blk.min[0] + blk.max[0]) / 2, blk.max[1], (blk.min[2] + blk.max[2]) / 2];
     level.world.add(brush);
@@ -170,7 +185,25 @@ export function buildArchPart(level, part, mats) {
       out.fragiles.push(level._buildFragile(blk, brush, m.top, m.side, true));
       continue;
     }
-    if (blk.cap) {
+    if (blk.shape) {
+      // hexagonal / round pillar: open side shell + polygon top
+      const sides = blk.shape === 'hex' ? 6 : 12;
+      const r = Math.min(blk.max[0] - blk.min[0], blk.max[2] - blk.min[2]) / 2 / Math.cos(Math.PI / sides);
+      const cx = (blk.min[0] + blk.max[0]) / 2, cz = (blk.min[2] + blk.max[2]) / 2;
+      const y0 = blk.stemTo != null ? blk.stemTo : blk.min[1], y1 = blk.max[1];
+      const h = y1 - y0;
+      const rot = blk.shape === 'hex' ? Math.PI / 6 : 0;
+      const side = new THREE.CylinderGeometry(r, r, h, sides, 1, true, rot);
+      const uv = side.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (2 * Math.PI * r / 160), uv.getY(i) * (h / 160));
+      side.translate(cx, y0 + h / 2, cz);
+      const top = new THREE.CircleGeometry(r, sides, 0);
+      top.rotateX(-Math.PI / 2);
+      top.translate(cx, y1, cz);
+      const key = blk.mat in mats && mats[blk.mat].top ? blk.mat : 'block';
+      if (!shapedTop.has(key)) { shapedTop.set(key, []); shapedSide.set(key, []); }
+      shapedTop.get(key).push(top); shapedSide.get(key).push(side);
+    } else if (blk.cap) {
       capBucket(blk.mat in mats ? blk.mat : 'block').add(blk.min, blk.max);
     } else {
       for (const p of brushPolygons(brush)) bucket(p.normal[1] > 0.7 ? (blk.mat === 'finish' ? 'finish' : 'floor') : 'wall').addPoly(p.verts, p.normal);
@@ -208,6 +241,19 @@ export function buildArchPart(level, part, mats) {
       out.meshes.push(mesh); out.geos.push(geo);
     }
   }
+  for (const [k, tops] of shapedTop) {
+    const m = mats[k] && mats[k].top ? mats[k] : mats.block;
+    for (const [list, mat] of [[tops, m.top], [shapedSide.get(k), m.side]]) {
+      const geo = mergeGeometries(list);
+      list.forEach(g => g.dispose());
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
+      level.group.add(mesh);
+      out.meshes.push(mesh); out.geos.push(geo);
+    }
+  }
+  // open-sky scenery (instanced)
+  out.instanced = buildProps(level, part.props, level.quality);
   // liquids
   for (const lq of part.liquids || []) {
     const w = lq.max[0] - lq.min[0], d = lq.max[2] - lq.min[2];
@@ -285,6 +331,7 @@ export function buildArchPart(level, part, mats) {
 }
 
 export function disposeArchPart(level, part) {
+  for (const m of part.instanced || []) { m.removeFromParent(); m.dispose(); }
   for (const m of part.meshes) m.removeFromParent();
   for (const g of part.geos) g.dispose();
   for (const s of part.sprites) s.dispose();

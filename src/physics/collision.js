@@ -347,3 +347,30 @@ function clipBoxToBrush(start, end, mins, maxs, brush, tr) {
     }
   }
 }
+
+// Upright convex prism (hexagon / round pillar top) from a regular polygon in XZ.
+export function pillarBrush(cx, cz, radius, sides, y0, y1, rot = 0, opts = {}) {
+  const planes = [];
+  for (let i = 0; i < sides; i++) {
+    const a = rot + (i + 0.5) * (Math.PI * 2 / sides);
+    const nx = Math.cos(a), nz = Math.sin(a);
+    const apothem = radius * Math.cos(Math.PI / sides);
+    planes.push(plane(nx, 0, nz, nx * cx + nz * cz + apothem));
+  }
+  planes.push(plane(0, 1, 0, y1), plane(0, -1, 0, -y0));
+  const min = [cx - radius, y0, cz - radius], max = [cx + radius, y1, cz + radius];
+  return new Brush(addAxialBevels(planes, min, max), { ...opts, min, max, visualPlanes: planes });
+}
+
+// Collision brush for an authored block (box, or hex/round pillar caps).
+export function brushForBlock(blk, opts = {}) {
+  if (blk.shape === 'hex' || blk.shape === 'round') {
+    const cx = (blk.min[0] + blk.max[0]) / 2, cz = (blk.min[2] + blk.max[2]) / 2;
+    const r = Math.min(blk.max[0] - blk.min[0], blk.max[2] - blk.min[2]) / 2;
+    const sides = blk.shape === 'hex' ? 6 : 12;
+    // circumradius so the polygon's inscribed circle matches the authored size
+    // vertex angles match the rendered CylinderGeometry (hex corners at 0°, 60°, ...)
+    return pillarBrush(cx, cz, r / Math.cos(Math.PI / sides), sides, blk.min[1], blk.max[1], 0, opts);
+  }
+  return boxBrush(blk.min, blk.max, opts);
+}

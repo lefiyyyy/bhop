@@ -1,6 +1,6 @@
 // Autopilot that plays every bhop course with the real movement code to prove
 // the courses are completable. node tests/bot.test.mjs [mapId]
-import { CollisionWorld, boxBrush, rampBrushFromPoints } from '../src/physics/collision.js';
+import { CollisionWorld, boxBrush, brushForBlock, rampBrushFromPoints } from '../src/physics/collision.js';
 import { Movement, Player, MOVE } from '../src/physics/movement.js';
 import { MAPS, SURF_MAPS, TUTORIAL, buildCourse, dailyDef } from '../src/world/maps.js';
 
@@ -18,7 +18,7 @@ function runMap(def, maxSeconds = 300) {
   const w = new CollisionWorld();
   const fragile = [];
   for (const b of d.blocks) {
-    const br = boxBrush(b.min, b.max, { kind: b.kind });
+    const br = brushForBlock(b, { kind: b.kind });
     br.center = [(b.min[0] + b.max[0]) / 2, b.max[1], (b.min[2] + b.max[2]) / 2];
     br.isPlatform = !!b.platform;
     w.add(br);

@@ -7,7 +7,7 @@ import { RNG } from '../core/rng.js';
 const KEYS = ['blocks', 'solids', 'decor', 'liquids', 'lamps', 'signs', 'arrows', 'ladders', 'coins', 'boosters', 'pads', 'path'];
 
 export function endlessData(seed) {
-  const styles = Object.keys(STYLES);
+  const styles = Object.keys(STYLES).filter(k => STYLES[k].outdoor);
   const style = styles[seed % styles.length];
   const def = { id: 'endless', name: 'Endless', style, seed, liquid: STYLES[style].liquid, coinEvery: 1, gravity: style === 'station' ? 0.7 : 1 };
   const c = new RoomCourse(def);

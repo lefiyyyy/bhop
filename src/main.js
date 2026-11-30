@@ -29,6 +29,16 @@ const TIPS = [
   'Press Q to spin your knife, F to inspect it',
   'Win runs to earn chests — gold medals give better ones',
 ];
+if (window.matchMedia && matchMedia('(pointer: coarse)').matches) {
+  TIPS.splice(0, TIPS.length,
+    'Hold JUMP to keep hopping — never touch the ground',
+    'In the air, drag the stick left or right to carve and gain speed',
+    'Drag the right side of the screen to look around',
+    'Slash the glowing crystals for bonus credits',
+    'Tap SPIN for knife routines',
+    'Win runs to earn chests — gold medals give better ones');
+  if (ldTip) ldTip.textContent = TIPS[0];
+}
 let tipI = 0;
 const tipTimer = setInterval(() => { if (ldTip) { tipI = (tipI + 1) % TIPS.length; ldTip.textContent = TIPS[tipI]; } }, 1800);
 let shown = 0, target = 0;
@@ -134,7 +144,12 @@ async function boot() {
 
   // main loop
   let last = performance.now();
+  // ?capture: expose internals and let a recorder step frames deterministically
+  if (/[?&]capture\b/.test(location.search)) {
+    window.__save = Save; window.__store = Store; window.__econ = Economy;
+  }
   const loop = (now) => {
+    if (window.__captureHold) { last = now; requestAnimationFrame(loop); return; }
     const dt = Math.max(0, (now - last) / 1000);
     last = now;
     try { game.frame(dt); } catch (e) { console.error(e); }

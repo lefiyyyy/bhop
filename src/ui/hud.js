@@ -172,12 +172,15 @@ export class HUD {
   }
 
   tip(tip) {
-    if (tip === this.currentTip) return;
+    // phones get the touch wording from the first frame (not only after a tap)
+    const touch = document.body.classList.contains('touch-mode') || (this.input.touch && this.input.touch.active) || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+    const key = tip ? tip.text + (touch ? '|t' : '') : null;
+    if (key === this.currentTipKey) return;
+    this.currentTipKey = key;
     this.currentTip = tip;
     const el = this.el.tip;
     if (!tip) { el.classList.add('hidden'); return; }
     const L = (code) => this.input.label(code);
-    const touch = this.input.touch && this.input.touch.active;
     const html = (touch && tip.touch ? tip.touch : tip.text)
       .replace(/\{JUMP\}/g, '<span class="kbd">JUMP</span>')
       .replace(/\{SPACE\}/g, '<span class="kbd">SPACE</span>')

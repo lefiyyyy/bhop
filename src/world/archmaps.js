@@ -4,7 +4,7 @@
 export const ARCH_MAPS = [
   // ---------------------------------------------------------------- TIER 1
   {
-    id: 'b01', name: 'Grid Basics', style: 'grid', tier: 1, seed: 11,
+    id: 'b01', name: 'Toy Box', style: 'toys', tier: 1, seed: 11,
     build: (c) => {
       c.start();
       c.stage({}, s => s.line(6, { D: 185, size: 136 }).secret({ side: 1 }));
@@ -16,7 +16,7 @@ export const ARCH_MAPS = [
     },
   },
   {
-    id: 'b02', name: 'Warehouse 7', style: 'facility', tier: 1, seed: 12,
+    id: 'b02', name: 'Marble Steps', style: 'ruins', tier: 1, seed: 12,
     build: (c) => {
       c.start();
       c.stage({}, s => s.line(4, { D: 185, size: 128 }).diag(5, { D: 190, size: 120, from: 0, to: 180 }).secret({ side: -1, off: 260 }));
@@ -28,7 +28,7 @@ export const ARCH_MAPS = [
     },
   },
   {
-    id: 'b03', name: 'Sunstone Temple', style: 'temple', tier: 1, seed: 13,
+    id: 'b03', name: 'Vine Temple', style: 'jungle', tier: 1, seed: 13,
     build: (c) => {
       c.start();
       c.stage({}, s => s.wave(8, { D: 190, size: 128, amp: 120, period: 8 }).secret({ side: 1 }));
@@ -40,7 +40,7 @@ export const ARCH_MAPS = [
     },
   },
   {
-    id: 'b04', name: 'Frostbite Hall', style: 'glacier', tier: 1, seed: 14,
+    id: 'b04', name: 'Frostbite Ridge', style: 'frost', tier: 1, seed: 14,
     build: (c) => {
       c.start();
       c.stage({}, s => s.line(7, { D: [180, 200], size: 132 }).secret({ side: -1 }));
@@ -52,9 +52,33 @@ export const ARCH_MAPS = [
       c.finish();
     },
   },
+  {
+    id: 'o01', name: 'Petal Drift', style: 'sakura', tier: 1, seed: 15,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.line(4, { D: 182, size: 140 }).wave(6, { D: 188, size: 132, amp: 120, period: 6 }).secret({ side: 1 }));
+      c.stage({}, s => s.stairs(4, { D: 182, size: 136, rise: 26, amp: 60 }).line(3, { D: 190, size: 130 }));
+      c.turn('left');
+      c.stage({}, s => s.zig(6, { D: 190, size: 128, amp: 80 }).pad({ D: 190, size: 150, rise: 140, landD: 240, land: 200 }));
+      c.stage({}, s => s.diag(6, { D: 192, size: 126, from: -170, to: 170 }).secret({ side: -1 }));
+      c.finish();
+    },
+  },
+  {
+    id: 'o02', name: 'Lagoon Planks', style: 'tropic', tier: 1, seed: 16,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.line(6, { D: 180, size: 150 }).secret({ side: -1 }));
+      c.stage({}, s => s.zig(6, { D: 186, size: 142, amp: 70 }).boost({ D: 186, size: 150, gapD: 420, land: 220 }));
+      c.turn('right');
+      c.stage({}, s => s.wave(7, { D: 188, size: 140, amp: 140, period: 7 }).secret({ side: 1 }));
+      c.stage({}, s => s.stairs(3, { D: 184, size: 140, rise: 28 }).line(3, { D: 190, size: 136 }).drop(3, { D: 196, size: 136, fall: 28 }));
+      c.finish();
+    },
+  },
   // ---------------------------------------------------------------- TIER 2
   {
-    id: 'b05', name: 'Neon Arcade', style: 'neon', tier: 2, seed: 21,
+    id: 'b05', name: 'Candy Arcade', style: 'toys', tier: 2, seed: 21,
     build: (c) => {
       c.start();
       c.stage({}, s => s.zig(8, { D: [195, 225], size: 108, amp: 90 }).secret({ side: 1 }));
@@ -66,7 +90,7 @@ export const ARCH_MAPS = [
     },
   },
   {
-    id: 'b06', name: 'Old Keep', style: 'castle', tier: 2, seed: 22,
+    id: 'b06', name: 'Cloud Garden', style: 'sakura', tier: 2, seed: 22,
     build: (c) => {
       c.start();
       c.stage({}, s => s.diag(6, { D: 210, size: 108, from: -180, to: 180 }).diag(6, { D: 215, size: 104, from: 140, to: -140 }).secret({ side: -1, off: 160 }));
@@ -78,7 +102,7 @@ export const ARCH_MAPS = [
     },
   },
   {
-    id: 'b07', name: 'Biolab', style: 'lab', tier: 2, seed: 23,
+    id: 'b07', name: 'Dust Devil', style: 'canyon', tier: 2, seed: 23,
     build: (c) => {
       c.start({ roof: true });
       c.stage({ roof: true }, s => s.line(4, { D: 205, size: 112 }).sinkZig(6, { D: 215, size: 104, amp: 80 }).secret({ side: 1 }));
@@ -90,7 +114,7 @@ export const ARCH_MAPS = [
     },
   },
   {
-    id: 'b08', name: 'Sandfall', style: 'temple', tier: 2, seed: 24,
+    id: 'b08', name: 'Coral Bay', style: 'tropic', tier: 2, seed: 24,
     build: (c) => {
       c.start();
       c.stage({}, s => s.line(5, { D: [200, 230], size: 108 }).boost({ power: 640, gapD: 430 }).secret({ side: -1 }));
@@ -102,9 +126,33 @@ export const ARCH_MAPS = [
       c.finish();
     },
   },
+  {
+    id: 'o03', name: 'Olympus Gate', style: 'ruins', tier: 2, seed: 25,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.line(3, { D: 196, size: 118 }).pairs(5, { D: 200, size: 108, gapX: 250 }).secret({ side: 1 }));
+      c.stage({}, s => s.stairs(4, { D: 192, size: 116, rise: 30, amp: 70 }).zig(5, { D: 205, size: 112, amp: 85 }));
+      c.turn('left');
+      c.stage({}, s => s.sinkers(6, { D: [198, 212], size: 114 }).secret({ side: -1 }));
+      c.stage({}, s => s.wave(8, { D: 206, size: 110, amp: 170, period: 6 }).pad({ D: 200, size: 150, rise: 150, landD: 250, land: 200 }));
+      c.finish();
+    },
+  },
+  {
+    id: 'o04', name: 'Ice Fang', style: 'frost', tier: 2, seed: 26,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.zig(7, { D: [196, 212], size: 116, amp: 90 }).secret({ side: 1 }));
+      c.stage({}, s => s.line(3, { D: 200, size: 114 }).pairs(4, { D: 205, size: 108, gapX: 260 }).line(3, { D: 205, size: 116 }));
+      c.turn('right');
+      c.stage({}, s => s.diag(5, { D: 206, size: 112, from: 180, to: -180 }).diag(4, { D: 206, size: 112, from: -120, to: 120 }).secret({ side: -1 }));
+      c.stage({}, s => s.stairs(4, { D: 196, size: 116, rise: 30 }).drop(4, { D: 210, size: 112, fall: 30, amp: 60 }));
+      c.finish();
+    },
+  },
   // ---------------------------------------------------------------- TIER 3
   {
-    id: 'b09', name: 'Overdrive', style: 'neon', tier: 3, seed: 31,
+    id: 'b09', name: 'Ember Steps', style: 'volcano', tier: 3, seed: 31,
     build: (c) => {
       c.start();
       c.stage({ W: 720 }, s => s.line(4, { D: [205, 240], size: 100 }).wave(10, { D: 250, size: 92, amp: 220, period: 6 }).secret({ side: 1 }));
@@ -118,7 +166,7 @@ export const ARCH_MAPS = [
     },
   },
   {
-    id: 'b10', name: 'Magma Bastion', style: 'castle', tier: 3, seed: 32,
+    id: 'b10', name: 'Red Rock Run', style: 'canyon', tier: 3, seed: 32,
     build: (c) => {
       c.start();
       c.stage({}, s => s.line(3, { D: 210, size: 104 }).sinkers(6, { D: [225, 245], size: 96 }).secret({ side: 1 }));
@@ -131,7 +179,7 @@ export const ARCH_MAPS = [
     },
   },
   {
-    id: 'b11', name: 'Aurora Station', style: 'station', tier: 3, seed: 33, gravity: 0.7,
+    id: 'b11', name: 'Aurora Peaks', style: 'frost', tier: 3, seed: 33, gravity: 0.7,
     build: (c) => {
       c.start();
       c.stage({}, s => s.line(5, { D: [230, 280], size: 104 }).secret({ side: 1 }));
@@ -143,7 +191,7 @@ export const ARCH_MAPS = [
     },
   },
   {
-    id: 'b12', name: 'Whiteout', style: 'glacier', tier: 3, seed: 34,
+    id: 'b12', name: 'Sky Lanterns', style: 'sakura', tier: 3, seed: 34,
     build: (c) => {
       c.start();
       c.stage({}, s => s.zig(9, { D: [220, 250], size: 96, amp: 110 }).secret({ side: 1 }));
@@ -155,9 +203,33 @@ export const ARCH_MAPS = [
       c.finish();
     },
   },
+  {
+    id: 'o05', name: 'Lost Idol', style: 'jungle', tier: 3, seed: 35,
+    build: (c) => {
+      c.start();
+      c.stage({ W: 700 }, s => s.wave(9, { D: [215, 235], size: 102, amp: 200, period: 6 }).secret({ side: 1 }));
+      c.stage({}, s => s.line(3, { D: 220, size: 104 }).boost({ power: 700, gapD: 450 }).zig(5, { D: 228, size: 100, amp: 95 }));
+      c.turn('left');
+      c.stage({}, s => s.sinkZig(6, { D: [220, 236], size: 100, amp: 85 }).secret({ side: -1 }));
+      c.stage({}, s => s.stairs(4, { D: 214, size: 104, rise: 32, amp: 80 }).ladderUp(224).secret({ side: 1, off: 160 }));
+      c.finish();
+    },
+  },
+  {
+    id: 'o06', name: 'Colossus', style: 'ruins', tier: 3, seed: 36,
+    build: (c) => {
+      c.start();
+      c.stage({ W: 720 }, s => s.diag(5, { D: 228, size: 100, from: -210, to: 210 }).column({ x: 0, dz: 120 }).diag(5, { D: 228, size: 100, from: 210, to: -210 }));
+      c.stage({}, s => s.pairs(6, { D: 225, size: 98, gapX: 270 }).secret({ side: -1 }));
+      c.turn('right');
+      c.stage({}, s => s.zig(8, { D: [222, 242], size: 98, amp: 110 }).secret({ side: 1 }));
+      c.stage({}, s => s.line(3, { D: 224, size: 102 }).rail(480, { D: 232, width: 64 }).wave(5, { D: 235, size: 98, amp: 160, period: 5 }));
+      c.finish();
+    },
+  },
   // ---------------------------------------------------------------- TIER 4
   {
-    id: 'b13', name: 'Hellforge', style: 'castle', tier: 4, seed: 41,
+    id: 'b13', name: 'Magma Core', style: 'volcano', tier: 4, seed: 41,
     build: (c) => {
       c.start();
       c.stage({}, s => s.line(3, { D: [197, 225], size: 96 }).zig(8, { D: 243, size: 84, amp: 120 }).secret({ side: 1 }));
@@ -171,7 +243,7 @@ export const ARCH_MAPS = [
     },
   },
   {
-    id: 'b14', name: 'Containment', style: 'lab', tier: 4, seed: 42,
+    id: 'b14', name: 'Serpent Ruins', style: 'jungle', tier: 4, seed: 42,
     build: (c) => {
       c.start({ roof: true });
       c.stage({ roof: true }, s => s.zig(10, { D: [207, 243], size: 84, amp: 115 }).secret({ side: 1 }));
@@ -183,7 +255,7 @@ export const ARCH_MAPS = [
     },
   },
   {
-    id: 'b15', name: 'Neon Abyss', style: 'neon', tier: 4, autoTurn: false, seed: 43,
+    id: 'b15', name: 'Shipwreck Reef', style: 'tropic', tier: 4, autoTurn: false, seed: 43,
     build: (c) => {
       c.start();
       c.stage({ W: 760 }, s => s.line(3, { D: [202, 230], size: 92 }).wave(12, { D: 253, size: 80, amp: 250, period: 5 }).secret({ side: 1 }));
@@ -196,7 +268,7 @@ export const ARCH_MAPS = [
     },
   },
   {
-    id: 'b16', name: 'Zero Point', style: 'station', tier: 4, seed: 44, gravity: 0.7,
+    id: 'b16', name: 'Bounce Castle', style: 'toys', tier: 4, seed: 44, gravity: 0.7,
     build: (c) => {
       c.start();
       c.stage({}, s => s.zig(9, { D: [220, 276], size: 88, amp: 130 }).secret({ side: 1 }));
@@ -207,10 +279,34 @@ export const ARCH_MAPS = [
       c.finish();
     },
   },
+  {
+    id: 'o07', name: 'Mesa Madness', style: 'canyon', tier: 4, seed: 45,
+    build: (c) => {
+      c.start();
+      c.stage({ W: 740 }, s => s.wave(10, { D: [235, 252], size: 92, amp: 230, period: 5 }).secret({ side: 1 }));
+      c.stage({}, s => s.zig(8, { D: 248, size: 90, amp: 115 }).boost({ power: 760, gapD: 480 }));
+      c.turn('left');
+      c.stage({}, s => s.sinkers(7, { D: [238, 254], size: 90 }).secret({ side: -1 }));
+      c.stage({}, s => s.diag(6, { D: 250, size: 88, from: -220, to: 220 }).stairs(4, { D: 232, size: 94, rise: 32, amp: 90 }));
+      c.finish();
+    },
+  },
+  {
+    id: 'o08', name: 'Caldera', style: 'volcano', tier: 4, seed: 46,
+    build: (c) => {
+      c.start();
+      c.stage({}, s => s.zig(9, { D: [236, 254], size: 90, amp: 120 }).secret({ side: 1 }));
+      c.stage({ W: 720 }, s => s.pairs(5, { D: 246, size: 90, gapX: 280 }).wave(5, { D: 250, size: 88, amp: 200, period: 5 }));
+      c.turn('right');
+      c.stage({}, s => s.line(3, { D: 240, size: 94 }).rail(520, { D: 250, width: 64 }).sinkZig(5, { D: 246, size: 90, amp: 100 }));
+      c.stage({}, s => s.diag(6, { D: 252, size: 86, from: 230, to: -230 }).secret({ side: -1 }));
+      c.finish();
+    },
+  },
 ];
 
 export const ARCH_TUTORIAL = {
-  id: 'tutorial', name: 'Training Ground', style: 'grid', tier: 0, seed: 7, tutorial: true,
+  id: 'tutorial', name: 'Training Ground', style: 'toys', tier: 0, seed: 7, tutorial: true,
   build: (c) => {
     c.start();
     c.stage({}, s => s

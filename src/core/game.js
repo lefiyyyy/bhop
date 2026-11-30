@@ -313,7 +313,8 @@ export class Game {
     // mouse look (applied per frame for responsiveness)
     let [mdx, mdy] = inp.consumeMouse();
     if (this.state === 'menu') {
-      if (!this.updateDemo(dt)) this.updateMenuCamera(dt);
+      if (window.__camOverride) window.__camOverride(dt, this);
+      else if (!this.updateDemo(dt)) this.updateMenuCamera(dt);
       mdx = Math.sin(this.time * 0.7) * 1.2; mdy = Math.cos(this.time * 0.5) * 0.6;
       this.menuTrickT = (this.menuTrickT || 0) + dt;
       if (this.showViewmodelInMenu && this.menuTrickT > 7 && !this.viewmodel.isBusy()) {
@@ -855,6 +856,10 @@ export class Game {
         // first-time medal bonuses
         for (let m = rec.medal + 1; m <= medal; m++) coins += [0, 60, 120, 220, 500][m];
         rec.completions++;
+        // PLAY continues in order: queue the map after this one on the home screen
+        const list = mode.type === 'surf' ? SURF_MAPS : MAPS;
+        const at = list.findIndex(m => m.id === d.id);
+        if (at >= 0) Save.data.menuMap = (list[at + 1] || (mode.type === 'surf' ? MAPS[0] : SURF_MAPS[0]) || list[0]).id;
         if (rec.best == null || ms < rec.best) {
           result.newPB = rec.best != null;
           rec.best = Math.round(ms);

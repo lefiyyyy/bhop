@@ -6,6 +6,7 @@ import { Store, CHEST_TYPES, BUNDLES, CRATE_KEY_COST, SIGNATURE } from '../core/
 import { Audio } from '../audio/audio.js';
 import { SDK } from '../core/sdk.js';
 import { MAPS, SURF_MAPS, TIERS, findMap } from '../world/maps.js';
+import { THEMES, STYLES } from '../world/themes.js';
 import { SKINS, RARITIES, CRATES, itemInfo, KNIFE_TYPES, WEAPONS, SHOP_PRICE } from '../view/items.js';
 import { skinSwatchURL } from '../view/skins.js';
 import { formatTime, formatNumber, todayKey } from '../core/rng.js';
@@ -108,10 +109,7 @@ export function installStoreUI(UI) {
   // ------------------------------------------------------------ home
   // maps the home screen can cycle through (unlocked campaign + surf)
   P.menuMaps = function () {
-    const stars = this.totalStars();
-    const list = MAPS.filter(m => stars >= TIERS[m.tier - 1].unlockStars);
-    if (stars >= 4) list.push(...SURF_MAPS);
-    return list;
+    return [...MAPS, ...SURF_MAPS]; // everything is open
   };
 
   P.menuMapId = function () {
@@ -149,6 +147,7 @@ export function installStoreUI(UI) {
     const list = this.menuMaps();
     const map = findMap(mapId) || MAPS[0];
     const isSurf = !!map.surf;
+    const worldName = (THEMES[map.style ? STYLES[map.style].base : map.theme] || {}).name || '';
     const tier = isSurf ? { name: 'SURF', color: '#2f7bff', id: 'S' } : TIERS[map.tier - 1];
     const rec = d.maps[map.id] || {};
     const medal = Math.min(3, rec.medal || 0);
@@ -180,7 +179,7 @@ export function installStoreUI(UI) {
             <div class="h4-tier" style="--tc:${tier.color}">${isSurf ? 'SURF' : `TIER ${tier.id} · ${tier.name}`}</div>
             <div class="h4-switch">
               <button class="h4-arrow b-prev" ${list.length < 2 ? 'disabled' : ''} aria-label="Previous map">${ICON.back}</button>
-              <div class="h4-name"><span>${esc(map.name)}</span><small>MAP ${idx + 1} / ${list.length}</small></div>
+              <div class="h4-name"><span class="${map.name.length > 14 ? 'xlong' : map.name.length > 10 ? 'long' : ''}">${esc(map.name)}</span><small>MAP ${idx + 1} / ${list.length}${worldName ? ' · ' + esc(worldName.toUpperCase()) : ''}</small></div>
               <button class="h4-arrow next b-next" ${list.length < 2 ? 'disabled' : ''} aria-label="Next map">${ICON.back}</button>
             </div>
             <div class="h4-info"><span class="h4-stars">${'★'.repeat(medal)}<em>${'★'.repeat(3 - medal)}</em></span><span>${rec.best ? 'BEST ' + formatTime(rec.best) : 'NOT CLEARED YET'}</span></div>

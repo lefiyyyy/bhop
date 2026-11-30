@@ -5,6 +5,7 @@
 
 import { RNG } from '../core/rng.js';
 import { MOVE } from '../physics/movement.js';
+import { STYLES } from './themes.js';
 
 const DIST = 1.12;        // hop distance scale (movement is faster than the authored baseline)
 const T = 32;            // wall thickness
@@ -47,6 +48,78 @@ export class RoomCourse {
     this.coinEvery = def.coinEvery || 2;
     this.coinCounter = 0;
     this.spaces = [];
+    // open-sky worlds: no walls; props, a shared ground / sea and gates instead
+    this.st = STYLES[def.style] || null;
+    this.out = (this.st && this.st.outdoor) || null;
+    this.props = [];
+    this.floors = [0];
+  }
+
+  // scenery for an open-sky space (replaces walls)
+  dress(W, L, { exit = 'front', sideDoor = null } = {}) {
+    const o = this.out, set = PROP_SETS[o.props] || {}, rng = this.rng, hw = W / 2;
+    this.floors.push(this.y);
+    const prop = (type, lx, lz, extra = {}) => this.props.push({ type, pos: this.w(lx, 0, lz), ry: rng.float(0, Math.PI * 2), ...extra });
+    const pickW = (list) => { const tot = list.reduce((a, x) => a + x[1], 0); let r = rng.float(0, tot); for (const x of list) { if ((r -= x[1]) <= 0) return x; } return list[0]; };
+    // rows hugging the course (columns, torches)
+    if (set.row) {
+      for (let z = 90; z < L - 40; z += set.rowEvery) {
+        for (const sd of [-1, 1]) {
+          if (sideDoor === sd && Math.abs(z - L / 2) < 300) continue;
+          const t = set.row(rng);
+          if (!t) continue;
+          prop(t, sd * (hw + 80), z, { ground: true, reach: this.y + (t === 'torch' ? 0 : 250), ry: 0, s: 1 });
+        }
+      }
+    }
+    // scattered scenery beside the course
+    const n = Math.max(2, Math.round(L / 150));
+    for (const sd of [-1, 1]) {
+      for (let i = 0; i < n; i++) {
+        const [type, , sr, cols] = pickW(set.scatter || [['bush', 1, [1, 1]]]);
+        const lx = sd * (hw + rng.float(set.islands ? 280 : 170, set.islands ? 820 : 720)), lz = rng.float(-60, L + 60);
+        const sc = rng.float(sr[0], sr[1]);
+        const color = cols ? rng.pick(cols) : undefined;
+        const unit = type === 'rock' || type === 'crystal';
+        const extra = { s: sc, color, optional: i % 2 === 1 };
+        if (unit) { extra.sx = rng.float(0.8, 1.3); extra.sy = rng.float(0.6, 1.1); extra.sz = rng.float(0.8, 1.3); }
+        if (set.islands) {
+          // a floating (or sea) island with the prop on top
+          const iy = set.sea || o.sea ? null : rng.float(-300, -40);
+          const isc = rng.float(140, 260);
+          const isl = { type: 'island', pos: this.w(lx, iy ?? 0, lz), s: isc, sy: 0.9, ry: rng.float(0, 6.28), color: set.islandTint, optional: extra.optional };
+          if (iy == null) isl.sea = true;
+          this.props.push(isl);
+          this.props.push({ type, pos: this.w(lx, iy ?? 0, lz), ry: rng.float(0, 6.28), ...extra, sea: iy == null, seaLift: 4 });
+        } else {
+          prop(type, lx, lz, { ...extra, ground: !!o.ground, sea: !o.ground && !!o.sea, seaLift: unit ? 0 : 6 });
+        }
+      }
+    }
+    // a few big background shapes
+    for (const [type, sr, cols] of set.far || []) {
+      for (const sd of [-1, 1]) {
+        if (!rng.chance(0.6)) continue;
+        const sc = rng.float(sr[0], sr[1]);
+        const extra = { s: sc, color: cols ? rng.pick(cols) : undefined, optional: true };
+        if (type === 'rock') { extra.sx = rng.float(0.9, 1.6); extra.sy = rng.float(0.7, 1.4); extra.sz = rng.float(0.9, 1.6); }
+        prop(type, sd * (hw + rng.float(900, 1700)), rng.float(0, L), { ...extra, ground: !!o.ground, sea: !o.ground && !!o.sea, far: true });
+      }
+    }
+    // clouds
+    if (o.clouds || set.clouds) {
+      const below = o.clouds && !o.ground;
+      for (let i = 0; i < 3; i++) {
+        const sc = rng.float(160, 380);
+        this.props.push({ type: 'cloud', pos: this.w(rng.sign() * (hw + rng.float(300, 1500)), below ? rng.float(-900, -380) : rng.float(700, 1300), rng.float(0, L)), s: sc, sy: 0.6, ry: rng.float(0, 6.28), far: true, optional: true });
+      }
+    }
+    // checkpoint gate at the exit
+    if (o.gates && exit === 'front') {
+      const gx = Math.min(hw - 60, 250);
+      for (const sd of [-1, 1]) this.props.push({ type: 'column', pos: this.w(sd * gx, 0, L - 30), s: 1, ry: 0, ground: true, reach: this.y + DOOR_H + 8, gate: true });
+      this.deco(-gx - 50, DOOR_H, L - 60, gx + 50, DOOR_H + 46, L, 'pillar');
+    }
   }
 
   // ---- coordinate helpers -------------------------------------------------
@@ -80,6 +153,7 @@ export class RoomCourse {
   // ---- architecture ---------------------------------------------------------
   // Build walls + lamps for a rectangular space (local x in [-W/2,W/2], z in [0,L]).
   walls(W, L, { H = 448, bottom = -PIT, exit = 'front', roof = false, lampEvery = 384, entryOpen = this.prevExitDoor, sideDoor = null, doorY = 0 } = {}) {
+    if (this.out) { this.dress(W, L, { exit, sideDoor }); return; }
     const top = H;
     const hw = W / 2;
     const dw = Math.min(W - 96, 384);
@@ -188,7 +262,7 @@ export class RoomCourse {
     this.killBelow.push(this.y - LIQ + 4);
     this.signs.push({ pos: this.w(0, DOOR_H + 70, L - 2), normal: this.dirLocal(0, -1), text: 'STAGE 1', size: 300 });
     this.arrows.push({ pos: this.w(0, 0.6, L * 0.62), dir: this.dirLocal(0, 1), size: 120 });
-    this.signs.push({ pos: this.w(-W / 2 + 2, 220, L * 0.45), normal: this.dirLocal(1, 0), text: this.def.name.toUpperCase(), size: Math.min(420, L * 0.8), small: true });
+    if (!this.out) this.signs.push({ pos: this.w(-W / 2 + 2, 220, L * 0.45), normal: this.dirLocal(1, 0), text: this.def.name.toUpperCase(), size: Math.min(420, L * 0.8), small: true });
     this.advance(L);
   }
 
@@ -241,11 +315,13 @@ export class RoomCourse {
     this.targets.push(this.w(side * (width / 2 - 90), 96, E * 0.55));
     if (this.stageNo % 2 === 0) this.targets.push(this.w(-side * (width / 2 - 90), 130, E * 0.3));
     // stage number painted on the wall
-    this.signs.push({ pos: this.w(-width / 2 + 2, 230, E * 0.5), normal: this.dirLocal(1, 0), text: String(this.stageNo), size: 260, big: true });
-    // pit
-    this.solids.push({ ...this.box(-width / 2, -PIT - 24, E, width / 2, -PIT, L - X), mat: 'pitfloor' });
-    const lq = this.box(-width / 2, -LIQ, E, width / 2, -LIQ, L - X);
-    this.liquids.push({ min: lq.min, max: lq.max, type: liquid || this.def.liquid || 'water' });
+    if (!this.out) {
+      this.signs.push({ pos: this.w(-width / 2 + 2, 230, E * 0.5), normal: this.dirLocal(1, 0), text: String(this.stageNo), size: 260, big: true });
+      // pit
+      this.solids.push({ ...this.box(-width / 2, -PIT - 24, E, width / 2, -PIT, L - X), mat: 'pitfloor' });
+      const lq = this.box(-width / 2, -LIQ, E, width / 2, -LIQ, L - X);
+      this.liquids.push({ min: lq.min, max: lq.max, type: liquid || this.def.liquid || 'water' });
+    }
     // hazard edge strips along the platform lips
     this.deco(-width / 2, -10, E - 1, width / 2, 0, E + 1, 'hazard');
     this.deco(-width / 2, exitTop - 10, L - X - 1, width / 2, exitTop, L - X + 1, 'hazard');
@@ -282,11 +358,27 @@ export class RoomCourse {
       const cap = this.box(it.x - s2x, it.y - CAP, it.z - s2z, it.x + s2x, it.y, it.z + s2z);
       const kind = it.kind || 'solid';
       const blk = { min: cap.min, max: cap.max, kind, mat: it.mat || (kind === 'fragile' ? 'fragile' : kind === 'ice' ? 'ice' : 'block'), cap: true };
+      const o = this.out;
+      const shaped = o && (o.shape === 'hex' || o.shape === 'round') && Math.abs(it.sx - it.sz) < 1 && !it.booster && !it.pad && kind !== 'fragile';
+      if (shaped) blk.shape = o.shape;
       this.blocks.push(blk);
       if (!it.noPath) this.pathPoint(blk);
       if (kind !== 'fragile' && !it.noStem) {
-        const inset = Math.min(10, s2x * 0.25, s2z * 0.25);
-        this.solids.push({ ...this.box(it.x - s2x + inset, -PIT, it.z - s2z + inset, it.x + s2x - inset, it.y - CAP, it.z + s2z - inset), mat: 'stem' });
+        if (!o) {
+          const inset = Math.min(10, s2x * 0.25, s2z * 0.25);
+          this.solids.push({ ...this.box(it.x - s2x + inset, -PIT, it.z - s2z + inset, it.x + s2x - inset, it.y - CAP, it.z + s2z - inset), mat: 'stem' });
+        } else if (o.stem === 'full') {
+          if (shaped) blk.stemTo = this.y - PIT;
+          else {
+            const inset = Math.min(10, s2x * 0.25, s2z * 0.25);
+            this.solids.push({ ...this.box(it.x - s2x + inset, -PIT, it.z - s2z + inset, it.x + s2x - inset, it.y - CAP, it.z + s2z - inset), mat: 'stem', stem: true });
+          }
+        } else if (o.stem === 'post') {
+          for (const sd of [-1, 1]) {
+            const px = it.x + sd * s2x * 0.6;
+            this.solids.push({ ...this.box(px - 8, -PIT, it.z - 8, px + 8, it.y - CAP, it.z + 8), mat: 'stem', stem: true });
+          }
+        }
       }
       if (it.coin) this.coins.push(this.w(it.coin[0], it.coin[1], it.coin[2]));
       if (it.core) this.cores.push(this.w(it.x, it.y + 48, it.z));
@@ -350,8 +442,10 @@ export class RoomCourse {
   }
 
   build() {
+    if (this.out) this.finishOutdoor();
     const bmin = [Infinity, Infinity, Infinity], bmax = [-Infinity, -Infinity, -Infinity];
     for (const s of [...this.blocks, ...this.solids]) {
+      if (s.ground) continue;
       for (let i = 0; i < 3; i++) { bmin[i] = Math.min(bmin[i], s.min[i]); bmax[i] = Math.max(bmax[i], s.max[i]); }
     }
     let len = 0;
@@ -361,7 +455,7 @@ export class RoomCourse {
     }
     return {
       arch: true,
-      blocks: this.blocks, solids: this.solids, decor: this.decor, liquids: this.liquids, lamps: this.lamps,
+      blocks: this.blocks, solids: this.solids, decor: this.decor, liquids: this.liquids, lamps: this.lamps, props: this.props, outdoor: !!this.out,
       signs: this.signs, arrows: this.arrows, ladders: this.ladders, ramps: [],
       checkpoints: this.checkpoints, coins: this.coins, cores: this.cores, targets: this.targets, boosters: this.boosters, pads: this.pads,
       tips: this.tips, path: this.path, zones: this.zones, spawn: this.spawn,
@@ -369,6 +463,67 @@ export class RoomCourse {
     };
   }
 }
+
+RoomCourse.prototype.finishOutdoor = function () {
+  const o = this.out;
+  const minFloor = Math.min(...this.floors, ...this.blocks.filter(b => b.cap).map(b => b.max[1] - 40));
+  const groundY = minFloor - PIT;
+  const seaY = minFloor - LIQ;
+  const baseY = o.ground ? groundY : o.sea ? seaY - 40 : null;
+  for (const s of this.solids) if (s.stem && baseY != null) s.min[1] = baseY;
+  for (const b of this.blocks) {
+    if (b.platform && o.stem === 'post') {
+      // pier decks: thin planks on posts instead of solid slabs
+      b.min[1] = b.max[1] - 36;
+      const sx = b.max[0] - b.min[0], sz = b.max[2] - b.min[2];
+      for (let ix = 0; ix <= 2; ix++) for (let iz = 0; iz <= 2; iz++) {
+        if (ix === 1 && iz === 1) continue;
+        const px = b.min[0] + 24 + (sx - 48) * ix / 2, pz = b.min[2] + 24 + (sz - 48) * iz / 2;
+        this.solids.push({ min: [px - 10, seaY - 40, pz - 10], max: [px + 10, b.min[1], pz + 10], mat: 'stem', stem: true });
+      }
+    } else if (b.platform && baseY != null) b.min[1] = baseY;
+    if (b.stemTo != null) b.stemTo = baseY != null ? baseY : b.stemTo;
+  }
+  // keep scenery off the route (and out of later stages)
+  const P = this.path;
+  const near = (x, z, r) => {
+    for (let i = 1; i < P.length; i++) {
+      const a = P[i - 1], b = P[i];
+      const dx = b[0] - a[0], dz = b[2] - a[2];
+      const L2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / L2));
+      if (Math.hypot(x - (a[0] + dx * t), z - (a[2] + dz * t)) < r) return true;
+    }
+    return false;
+  };
+  this.props = this.props.filter((p) => {
+    if (p.gate) return true;
+    const r = p.type === 'cloud' ? 0 : p.far ? 520 : p.type === 'column' || p.type === 'columnBroken' || p.type === 'torch' ? 170 : 300;
+    return !r || !near(p.pos[0], p.pos[2], r);
+  });
+  for (const p of this.props) {
+    if (p.ground) p.pos[1] = groundY;
+    else if (p.sea) p.pos[1] = seaY + (p.seaLift || 0);
+    if (p.reach != null) p.s = Math.max(0.7, (p.reach - p.pos[1]) / 420);
+  }
+  const b0 = [Infinity, Infinity], b1 = [-Infinity, -Infinity];
+  for (const s of [...this.blocks, ...this.solids]) { b0[0] = Math.min(b0[0], s.min[0]); b0[1] = Math.min(b0[1], s.min[2]); b1[0] = Math.max(b1[0], s.max[0]); b1[1] = Math.max(b1[1], s.max[2]); }
+  const M = 2400;
+  if (o.ground) this.solids.push({ min: [b0[0] - M, groundY - 40, b0[1] - M], max: [b1[0] + M, groundY, b1[1] + M], mat: 'pitfloor', ground: true });
+  if (o.sea) this.liquids.push({ min: [b0[0] - M * 2, seaY, b0[1] - M * 2], max: [b1[0] + M * 2, seaY, b1[1] + M * 2], type: this.st.liquid || 'water' });
+};
+
+// Scenery sets per world: rows along the course, scattered props, far shapes.
+const PROP_SETS = {
+  ruins: { row: (r) => (r.chance(0.2) ? 'columnBroken' : 'column'), rowEvery: 300, scatter: [['palm', 3, [0.85, 1.25]], ['cypress', 3, [0.85, 1.25]], ['bush', 2, [0.8, 1.4], ['#5fa94a', '#6fb85a']], ['columnBroken', 1, [0.9, 1.1]]], far: [['cypress', [1.3, 1.7]], ['rock', [140, 260], ['#d8d0c0']]] },
+  sakura: { islands: true, islandTint: '#86cf6e', scatter: [['cherry', 5, [0.8, 1.25], ['#ffa6cf', '#ffc2dd', '#ff8fbf', '#ffb8d8']], ['bush', 1, [0.8, 1.2], ['#86cf6e']]] },
+  tropic: { islands: true, sea: true, islandTint: '#f2d9a0', scatter: [['palm', 5, [0.85, 1.3]], ['bush', 1, [0.7, 1.1], ['#4caf50']], ['rock', 1, [40, 90], ['#9a8f86']]] },
+  canyon: { scatter: [['cactus', 4, [0.8, 1.3]], ['rock', 4, [50, 150], ['#c4643a', '#b0552e', '#d9874f']], ['bush', 1, [0.6, 1], ['#b9a060']]], far: [['rock', [280, 560], ['#b85a32', '#c96a3a']]] },
+  frost: { scatter: [['pineSnow', 6, [0.85, 1.35]], ['rock', 2, [50, 120], ['#a8b8c8']], ['crystal', 1, [40, 80], ['#9fe0ff']]], far: [['pineSnow', [1.5, 2.1]], ['rock', [260, 460], ['#c8d6e4']]] },
+  toys: { scatter: [['lolly', 5, [0.8, 1.3], ['#ff5b3d', '#ffcc33', '#3dbbff', '#7ad84a', '#c86bff', '#ff7ab8']], ['bush', 2, [0.8, 1.3], ['#5fd34a', '#7ae05a']]], clouds: true },
+  volcano: { scatter: [['rock', 4, [60, 160], ['#3a302e', '#2e2624', '#4a3a36']], ['crystal', 2, [40, 90], ['#ff8a3a', '#ffb02e']], ['torch', 2, [0.9, 1.1]]], far: [['rock', [300, 600], ['#2a2220', '#352a28']]] },
+  jungle: { row: (r) => (r.chance(0.45) ? 'torch' : null), rowEvery: 380, scatter: [['palm', 3, [0.85, 1.25]], ['fern', 3, [0.9, 1.5]], ['bush', 2, [0.9, 1.6], ['#3f8f3a', '#2f7a33', '#4fa043']], ['cypress', 1, [0.9, 1.2]]], far: [['palm', [1.3, 1.6]]] },
+};
 
 // Pattern pen: authors blocks in stage-local space (x lateral, z forward, y up).
 // `D` is always the true centre-to-centre hop distance, lateral offsets included.
@@ -398,7 +553,8 @@ export class StagePen {
     if (this.first) { dz = Math.max(size / 2 + 110, D - 70); this.first = false; }
     else dz = Math.sqrt(Math.max(D * D - lat * lat, (D * 0.45) ** 2));
     this.z += dz;
-    const sx = opts.sx || size, sz = opts.sz || size;
+    const plank = this.c.out && this.c.out.shape === 'plank' && !opts.sx && !opts.booster && !opts.pad;
+    const sx = opts.sx || (plank ? size * 1.7 : size), sz = opts.sz || (plank ? size * 0.66 : size);
     const it = { type: 'block', x, y: this.y, z: this.z, sx, sz, ...opts };
     delete it.rise;
     this.count++;

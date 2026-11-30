@@ -1378,3 +1378,5 @@ body.h700 .h4-speedo .lbl { font-size: 11px; padding: 3px 9px; }
 .preview-panel h2 { font-family: var(--game); font-weight: 400; color: #fff; text-shadow: var(--ol); font-size: 36px; }
 .preview-panel .wp { color: #d7e3ff; font-family: var(--game); font-weight: 400; letter-spacing: .08em; text-shadow: var(--ol-s); }
 .preview-panel .btn { font-family: var(--game); font-weight: 400; border: 3px solid var(--ink); box-shadow: inset 0 2px 0 rgba(255,255,255,.45), 0 4px 0 var(--ink); }
+.h4-name span.long { font-size: 33px; }
+.h4-name span.xlong { font-size: 27px; }

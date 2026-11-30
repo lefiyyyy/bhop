@@ -11,9 +11,9 @@ const REF_SPEED = { 0: 240, 1: 300, 2: 360, 3: 340, 4: 330, surf: 900 };
 
 export const TIERS = [
   { id: 1, name: 'ROOKIE', color: '#4ade80', unlockStars: 0 },
-  { id: 2, name: 'SKILLED', color: '#38bdf8', unlockStars: 7 },
-  { id: 3, name: 'VETERAN', color: '#c084fc', unlockStars: 18 },
-  { id: 4, name: 'ELITE', color: '#fb923c', unlockStars: 30 },
+  { id: 2, name: 'SKILLED', color: '#38bdf8', unlockStars: 0 },
+  { id: 3, name: 'VETERAN', color: '#c084fc', unlockStars: 0 },
+  { id: 4, name: 'ELITE', color: '#fb923c', unlockStars: 0 },
 ];
 
 export const LEGACY_MAPS = [
@@ -322,7 +322,7 @@ export const LEGACY_MAPS = [
 
 export const SURF_MAPS = [
   {
-    id: 's01', name: 'Glide', theme: 'proto', tier: 'surf', seed: 2101, surf: true, goldTime: 33,
+    id: 's01', name: 'Glide', theme: 'w_toys', tier: 'surf', seed: 2101, surf: true, goldTime: 33,
     build: (b) => {
       b.start();
       b.surf({ ramps: 3, length: [1300, 1700], drop: [120, 180], flipChance: 0 });
@@ -334,7 +334,7 @@ export const SURF_MAPS = [
     },
   },
   {
-    id: 's02', name: 'Hyperwave', theme: 'neon', tier: 'surf', seed: 2202, surf: true, goldTime: 37.5,
+    id: 's02', name: 'Petal Wave', theme: 'w_sakura', tier: 'surf', seed: 2202, surf: true, goldTime: 37.5,
     build: (b) => {
       b.start();
       b.surf({ ramps: 4, length: [1500, 2100], drop: [150, 230], flipChance: 0.4, slope: 0.14 });
@@ -346,7 +346,7 @@ export const SURF_MAPS = [
     },
   },
   {
-    id: 's03', name: 'Icefall', theme: 'glacier', tier: 'surf', seed: 2303, surf: true, goldTime: 38,
+    id: 's03', name: 'Icefall', theme: 'w_frost', tier: 'surf', seed: 2303, surf: true, goldTime: 38,
     build: (b) => {
       b.start();
       b.surf({ ramps: 4, length: [1600, 2300], drop: [170, 250], flipChance: 0.5, halfBase: 256, height: 380 });
@@ -358,7 +358,7 @@ export const SURF_MAPS = [
     },
   },
   {
-    id: 's04', name: 'Molten Slide', theme: 'inferno', tier: 'surf', seed: 2404, surf: true, goldTime: 29,
+    id: 's04', name: 'Molten Slide', theme: 'w_volcano', tier: 'surf', seed: 2404, surf: true, goldTime: 29,
     build: (b) => {
       b.start();
       b.surf({ ramps: 5, length: [1700, 2500], drop: [180, 280], flipChance: 0.6, halfBase: 240, height: 360, slope: 0.15 });
@@ -458,7 +458,7 @@ export function findMap(id) {
 // Daily challenge: a fresh seeded course every day.
 export function dailyDef(day = todayKey()) {
   const seed = hashString('daily:' + day);
-  const styles = Object.keys(STYLES);
+  const styles = Object.keys(STYLES).filter(k => STYLES[k].outdoor);
   const style = styles[seed % styles.length];
   return {
     id: 'daily-' + day, name: 'Daily Run', style, theme: STYLES[style].base, tier: 3, seed, dynamic: true, daily: true,

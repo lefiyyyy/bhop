@@ -168,7 +168,7 @@ export class UI {
           </div>
           <button class="play-btn b-play">${ICON.play}<div>${d.tutorialDone ? 'PLAY' : 'START TRAINING'}<small>${d.tutorialDone ? (nextMap ? 'NEXT: ' + esc(nextMap.name.toUpperCase()) : 'CAMPAIGN') : 'LEARN TO BHOP IN 2 MINUTES'}</small></div></button>
           <div class="mode-grid">
-            <button class="mode-card b-campaign" style="--mc:#36e2ff">${ICON.target.replace('<svg', '<svg class="ico"')}<h3>CAMPAIGN</h3><p>16 handcrafted bhop courses across 4 tiers.</p><div class="meta">${this.totalStars()} / 48 ★</div></button>
+            <button class="mode-card b-campaign" style="--mc:#36e2ff">${ICON.target.replace('<svg', '<svg class="ico"')}<h3>CAMPAIGN</h3><p>${MAPS.length} bhop courses across 8 worlds.</p><div class="meta">${this.totalStars()} / ${MAPS.length * 3} ★</div></button>
             <button class="mode-card b-surf" style="--mc:#ff3df0">${ICON.wave.replace('<svg', '<svg class="ico"')}<h3>SURF</h3><p>Slide along ramps at insane speed.</p><div class="meta">${SURF_MAPS.filter(m => (d.maps[m.id] || {}).completions).length} / ${SURF_MAPS.length} cleared</div></button>
             <button class="mode-card b-endless" style="--mc:#3dff8b">${ICON.infinity.replace('<svg', '<svg class="ico"')}<h3>ENDLESS</h3><p>Infinite procedural course. How far can you go?</p><div class="meta">BEST ${formatNumber(d.endless.best)} m</div></button>
             <button class="mode-card b-daily" style="--mc:#ffcc33">${ICON.calendar.replace('<svg', '<svg class="ico"')}<h3>DAILY RUN</h3><p>New course every day. Bonus reward.</p><div class="meta">${dd.rewarded ? 'BEST ' + formatTime(dd.best) : '+500 BONUS AVAILABLE'}</div></button>
@@ -247,7 +247,7 @@ export class UI {
     const isSurf = type === 'surf';
     const tier = this.mapTab[type] || 1;
     const list = isSurf ? SURF_MAPS : MAPS.filter(m => m.tier === tier);
-    const surfUnlocked = stars >= 4;
+    const surfUnlocked = true;
     const tabs = isSurf ? '' : `<div class="tabs">${TIERS.map(t => `<button class="tab ${t.id === tier ? 'active' : ''} ${stars < t.unlockStars ? 'locked' : ''}" data-tier="${t.id}" style="${t.id === tier ? `border-color:${t.color}` : ''}">${stars < t.unlockStars ? ICON.lock.replace('<svg', '<svg width="14" height="14"') : ''}<span style="color:${t.color}">TIER ${t.id}</span> ${t.name}</button>`).join('')}</div>`;
     const cards = list.map((m, i) => {
       const rec = d.maps[m.id] || {};
@@ -283,7 +283,7 @@ export class UI {
           <div class="page-head">
             ${tabs}
             <div style="flex:1"></div>
-            <span class="stars-total">${ICON.star} ${stars} / 48</span>
+            <span class="stars-total">${ICON.star} ${stars} / ${MAPS.length * 3}</span>
           </div>
           <div class="scroll" style="flex:1"><div class="map-grid">${cards}</div></div>
         </div>
