@@ -906,7 +906,7 @@ export class UI {
     const L = (c) => this.input.label(c);
     const bodies = {
       gameplay: `
-        ${slider('sensitivity', 'Mouse sensitivity', 0.2, 6, 0.05, (v) => (+v).toFixed(2), 'Same scale as classic FPS games (0.022° per count)')}
+        ${slider('sensitivity', 'Mouse sensitivity', 0.2, 10, 0.05, (v) => (+v).toFixed(2), 'Same scale as classic FPS games (0.022° per count)')}
         ${slider('fov', 'Field of view', 70, 120, 1, (v) => v + '°', 'Horizontal FOV at 4:3')}
         ${slider('viewmodelFov', 'Viewmodel FOV', 50, 90, 1, (v) => v + '°')}
         ${toggle('autoHop', 'Auto bunny hop', 'Hold jump to hop automatically on landing')}

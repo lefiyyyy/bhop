@@ -4,7 +4,7 @@ import { CONFIG } from '../config.js';
 import { todayKey } from './rng.js';
 
 export const DEFAULT_SETTINGS = {
-  sensitivity: 1.6,        // CS-like sensitivity (0.022 deg per count * sens)
+  sensitivity: 2.8,        // CS-like sensitivity (0.022 deg per count * sens)
   fov: 100,                // horizontal FOV at 4:3 (CS style)
   viewmodelFov: 68,
   invertY: false,
@@ -80,6 +80,9 @@ class SaveManager {
       try {
         const parsed = JSON.parse(raw);
         this.data = merge(defaultProfile(), parsed);
+        // the old default turned out too slow on most mice / trackpads
+        const st = this.data.settings;
+        if (st && !st.sensV2) { if (st.sensitivity === 1.6) st.sensitivity = 2.8; st.sensV2 = true; }
       } catch (e) {
         console.warn('save parse failed, starting fresh', e);
         this.data = defaultProfile();

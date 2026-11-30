@@ -116,21 +116,18 @@ export class Input {
 
   requestLock() {
     if (this.locked) return Promise.resolve(true);
-    if (this.fallback || !this.canvas.requestPointerLock) {
+    if (!this.canvas.requestPointerLock) {
       this.fallback = true;
       this._setFallbackLocked(true);
       return Promise.resolve(true);
     }
+    // always try a real lock (hidden cursor) first, every click; free-look is
+    // only the fallback for that attempt
+    if (this.fallback) { this.fallback = false; this._setFallbackLocked(false); }
     try {
-      // raw mouse input (no OS acceleration) where the browser supports it
-      const r = this.canvas.requestPointerLock({ unadjustedMovement: true });
+      const r = this.canvas.requestPointerLock();
       if (r && r.then) {
-        return r.then(() => true).catch(() => {
-          let r2;
-          try { r2 = this.canvas.requestPointerLock(); } catch (e) { r2 = null; }
-          if (r2 && r2.then) return r2.then(() => true).catch(() => (this._lockRefused() ? true : false));
-          return this._lockRefused() ? true : false;
-        });
+        return r.then(() => true).catch(() => (this._lockRefused() ? true : false));
       }
       return Promise.resolve(true);
     } catch (e) {
