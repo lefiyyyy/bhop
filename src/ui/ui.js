@@ -226,7 +226,7 @@ export class UI {
     if (this._equipKey !== key) { this._equipKey = key; g.equipFromSave(); }
   }
 
-  previewItem(item) {
+  previewItem(item, inspect = true) {
     const info = itemInfo(item);
     if (!info) return;
     const k = Economy.equippedItem('knife');
@@ -236,7 +236,7 @@ export class UI {
     const glove = info.slot === 'gloves' ? info : gi;
     this.game.viewmodel.equip(knife.weapon, knife.skin, glove.skin);
     this._equipKey = 'preview';
-    setTimeout(() => this.game.viewmodel.inspect(), 250);
+    if (inspect) setTimeout(() => this.game.viewmodel.inspect(), 250);
   }
 
   // ------------------------------------------------------------ map select
@@ -759,12 +759,12 @@ export class UI {
     Audio.reveal(info.rarityIndex);
     if (info.rarityIndex >= 4) SDK.happytime();
     this.game.showViewmodelInMenu = true;
-    this.previewItem(res.item);
+    this.previewItem(res.item, false);
     // the prize floats centre stage (gloves stay on the hand)
     const vm = this.game.viewmodel;
     vm.setShowcase(true);
     vm.showcaseHand = info.slot === 'gloves';
-    vm.showNdc.set(0, -0.08);
+    vm.showNdc.set(0, 0.0);
     this.html(`
       <div class="modal-wrap reveal-wrap" style="--rc:${info.rarity.color}">
         <div class="reveal" style="--rc:${info.rarity.color}">
