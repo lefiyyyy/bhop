@@ -760,12 +760,17 @@ export class UI {
     if (info.rarityIndex >= 4) SDK.happytime();
     this.game.showViewmodelInMenu = true;
     this.previewItem(res.item);
+    // the prize floats centre stage (gloves stay on the hand)
+    const vm = this.game.viewmodel;
+    vm.setShowcase(true);
+    vm.showcaseHand = info.slot === 'gloves';
+    vm.showNdc.set(0, -0.08);
     this.html(`
-      <div class="modal-wrap" style="background:rgba(3,6,12,.35)">
+      <div class="modal-wrap reveal-wrap" style="--rc:${info.rarity.color}">
         <div class="reveal" style="--rc:${info.rarity.color}">
           <div class="rays"></div>
-          <div class="rar" style="color:${info.rarity.color}">${info.rarity.name}</div>
-          <h2 style="color:${info.rarity.color};text-shadow:0 0 30px ${info.rarity.color}">${esc(info.skinName)}</h2>
+          <div class="rar">${info.rarity.name}</div>
+          <h2>${esc(info.skinName)}</h2>
           <div class="wp">${esc(info.weaponName)}</div>
           <div style="height:min(32vh,260px)"></div>
           <div class="actions" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
