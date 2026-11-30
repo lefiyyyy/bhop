@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { Movement, Player, EYE_HEIGHT, HULL_MINS, HULL_MAXS, MOVE, surfAssist, aimLaunch } from '../physics/movement.js';
+import { Movement, Player, EYE_HEIGHT, HULL_MINS, HULL_MAXS, MOVE, surfAssist, aimLaunch, launchAlong } from '../physics/movement.js';
 import { Level } from '../world/level.js';
 import { Sky } from '../world/sky.js';
 import { THEMES } from '../world/themes.js';
@@ -639,13 +639,24 @@ export class Game {
         if (Math.abs(turn) > 1e-4) { run.turnTicks++; run.syncTicks++; }
       }
     }
-    const cmd = { forward, side, jump: inp.jumpHeld() && !surfing, autoHop: s.autoHop, ladder: this.findLadder() };
+    // surf jump: tap jump on a ramp to kick off it any time (sideways + up, speed kept)
+    const jumpNow = inp.jumpHeld();
+    if (surfing && jumpNow && !this.prevJumpHeld) {
+      const n = p.surfNormal, nl = Math.hypot(n[0], n[2]) || 1;
+      p.velocity[0] += n[0] / nl * 230; p.velocity[2] += n[2] / nl * 230;
+      p.velocity[1] = Math.max(p.velocity[1], 0) + 300;
+      p.onGround = false; p.surfing = false;
+      Audio.boost();
+      this.fovBoost += 4;
+    }
+    this.prevJumpHeld = jumpNow;
+    const cmd = { forward, side, jump: jumpNow && !surfing, autoHop: s.autoHop, ladder: this.findLadder() };
     const preSpeed = p.horizontalSpeed();
     this.movement.tick(p, cmd, DT);
-    // surf landing slab: brakes you back to bhop speed for the hops after it
+    // surf runway: each touch skids off speed (two hops and you're at bhop pace)
     if (p.onGround && p.groundBrush && p.groundBrush.landing) {
       const hs = Math.hypot(p.velocity[0], p.velocity[2]);
-      if (hs > 400) { p.velocity[0] *= 400 / hs; p.velocity[2] *= 400 / hs; }
+      if (hs > 450) { const k = Math.max(450, hs * 0.55) / hs; p.velocity[0] *= k; p.velocity[2] *= k; }
     }
     const speed = p.horizontalSpeed();
 
@@ -894,7 +905,7 @@ export class Game {
           // gates fire when you press jump just after leaving the ramp (never again on the deck)
           if (L.needJump && (!this.input.jumpHeld() || p.surfing || this.time - (this.lastSurfAt ?? -99) > 0.8)) continue;
           const soar = 0;
-          aimLaunch(p, L.target, L.apex + soar);
+          if (L.runA) launchAlong(p, L.runA, L.runB); else aimLaunch(p, L.target, L.apex + soar);
           this.launchCool = 0.7;
           Audio.boost(); Audio.pad();
           const col = L.kind === 'gate' ? '#ffd23c' : '#5ff7ff';
@@ -902,7 +913,7 @@ export class Game {
           this.effects.fountain(o[0], o[1], o[2], col, L.kind === 'gate' ? 40 : 22);
           this.fovBoost += L.kind === 'gate' ? 18 : 11;
           this.shake = Math.max(this.shake, L.kind === 'gate' ? 0.55 : 0.32);
-          if (L.slowmo || soar) this.slowMo(0.32, 0.4);
+          // (no slow-motion: it read as the game lagging)
           break;
         }
       }

@@ -1,7 +1,7 @@
 // Autopilot that plays every bhop course with the real movement code to prove
 // the courses are completable. node tests/bot.test.mjs [mapId]
 import { CollisionWorld, boxBrush, brushForBlock, rampBrushFromPoints } from '../src/physics/collision.js';
-import { Movement, Player, MOVE, airTime, surfAssist, aimLaunch } from '../src/physics/movement.js';
+import { Movement, Player, MOVE, airTime, surfAssist, aimLaunch, launchAlong } from '../src/physics/movement.js';
 import { MAPS, SURF_MAPS, TUTORIAL, buildCourse, dailyDef } from '../src/world/maps.js';
 
 const DT = 0.01;
@@ -116,7 +116,7 @@ function runMap(def, maxSeconds = 300) {
       if (!jump && gb.landing && (ax < gb.min[0] || ax > gb.max[0] || az < gb.min[2] || az > gb.max[2])) { jump = true; forward = 1; }
     }
     mv.tick(p, { forward, side, jump, autoHop: true, ladder }, DT);
-    if (p.onGround && p.groundBrush && p.groundBrush.landing) { const hs = p.horizontalSpeed(); if (hs > 400) { p.velocity[0] *= 400 / hs; p.velocity[2] *= 400 / hs; } }
+    if (p.onGround && p.groundBrush && p.groundBrush.landing) { const hs = p.horizontalSpeed(); if (hs > 450) { const k = Math.max(450, hs * 0.55) / hs; p.velocity[0] *= k; p.velocity[2] *= k; } }
     if (process.env.TRACE && tick < +process.env.TRACE && tick >= +(process.env.FROM||0) && tick % (+process.env.EVERY||5) === 0) console.log(tick, p.velocity.map(Math.round).join('/'), p.origin.map(Math.round).join(','), 'v', Math.round(sp), 'g', p.onGround, 'tgt', target, tgt.map(Math.round).join(','), 'f', forward, 's', side, 'yaw', p.yaw.toFixed(2));
     // fragile simulation
     for (const f of fragile) {
@@ -146,7 +146,8 @@ function runMap(def, maxSeconds = 300) {
       if (L.needJump && (!process.env.GATEJUMP || p.surfing || tick - lastSurfTick > 80)) continue; // the bot rides gates off naturally (GATEJUMP=1: it presses jump)
       const cy = o[1] + 36;
       if (!launchCool && o[0] > L.min[0] && o[0] < L.max[0] && o[2] > L.min[2] && o[2] < L.max[2] && cy > L.min[1] && cy < L.max[1]) {
-        aimLaunch(p, L.target, L.apex); launched = true; launchCool = 0.7; inSurf = false;
+        if (L.runA) launchAlong(p, L.runA, L.runB); else aimLaunch(p, L.target, L.apex);
+        launched = true; launchCool = 0.7; inSurf = false;
         const k = d.path.findIndex(pt => Math.abs(pt[0] - L.target[0]) < 2 && Math.abs(pt[2] - L.target[2]) < 2);
         if (k >= target) target = k;
         break;

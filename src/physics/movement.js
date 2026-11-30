@@ -493,3 +493,27 @@ export function aimLaunch(p, target, apexY) {
   p.groundBrush = null;
   return T;
 }
+
+// Surf gate launch that KEEPS your speed: fly along the runway A->B, landing
+// about 1.5 s ahead (within the runway), arc solved for that flight time.
+export function launchAlong(p, A, B, keep = 1.05) {
+  const g = MOVE.gravity * (p.gravityScale || 1), gf = g * MOVE.fallGravity, o = p.origin;
+  const hs = Math.hypot(p.velocity[0], p.velocity[2]);
+  const ax = B[0] - A[0], az = B[2] - A[2], L = Math.hypot(ax, az) || 1, ux = ax / L, uz = az / L;
+  const s0 = (o[0] - A[0]) * ux + (o[2] - A[2]) * uz;
+  const s = Math.min(L - 220, Math.max(260, s0 + Math.max(hs, 500) * 1.5));
+  const T0 = [A[0] + ux * s, A[1], A[2] + uz * s];
+  const dx = T0[0] - o[0], dz = T0[2] - o[2], dist = Math.hypot(dx, dz) || 1;
+  const vh = Math.max(hs * keep, 320);
+  const T = dist / vh, dy = T0[1] - o[1];
+  const yAt = (vy) => {
+    if (vy <= 0) return vy * T - gf * T * T / 2;
+    const ta = vy / g;
+    return T <= ta ? vy * T - g * T * T / 2 : vy * vy / (2 * g) - gf * (T - ta) ** 2 / 2;
+  };
+  let lo = -3000, hi = 5000;
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (yAt(m) < dy) lo = m; else hi = m; }
+  p.velocity[0] = dx / dist * vh; p.velocity[1] = (lo + hi) / 2; p.velocity[2] = dz / dist * vh;
+  p.onGround = false; p.groundBrush = null;
+  return T;
+}

@@ -446,7 +446,8 @@ export class RoomCourse {
       const b = this.box(it.c[0] - it.hx, it.c[1] - it.hy0, it.c[2] - it.hz, it.c[0] + it.hx, it.c[1] + it.hy1, it.c[2] + it.hz);
       const d = this.dirLocal(Math.sin(it.psi || 0), Math.cos(it.psi || 0));
       this.launchers.push({ min: b.min, max: b.max, pos: this.w(it.c[0], it.c[1], it.c[2]), target: this.w(it.target[0], it.target[1], it.target[2]),
-        apex: this.y + it.apex, kind: it.kind, r: it.r, dir: [d[0], d[2]], slowmo: !!it.slowmo, needJump: !!it.needJump });
+        apex: this.y + it.apex, kind: it.kind, r: it.r, dir: [d[0], d[2]], slowmo: !!it.slowmo, needJump: !!it.needJump,
+        runA: it.runA ? this.w(it.runA[0], it.runA[1], it.runA[2]) : null, runB: it.runB ? this.w(it.runB[0], it.runB[1], it.runB[2]) : null });
     } else if (it.type === 'coin') {
       this.coins.push(this.w(it.pos[0], it.pos[1], it.pos[2]));
     } else if (it.type === 'ladder') {
@@ -854,9 +855,11 @@ export class StagePen {
       this.y = Math.round(E[1] - 320); zA = E[2] + uz * 700; zB = zA + 600; xc = E[0] + ux * 900;
     }
     const half = Math.max(land / 2, Math.max(...touch.map(t => Math.abs(t[0] - xc)), 0) + 100);
+    zB = Math.max(zB, zA + (mega ? 3400 : 2400)); // a long runway: gate jumpers keep their speed and land far down it
     const dc = [xc, (zA + zB) / 2];
     this.items.push({ type: 'launch', kind: 'gate', needJump: true, c: [E[0] + ux * 260, E[1] + 30, E[2] + uz * 260], hx: 430, hz: 430, hy0: 700, hy1: 260, r: 210,
-      target: [dc[0], this.y + 2, dc[1]], apex: E[1] + (mega ? 560 : 440), psi: Math.atan2(ux, uz), slowmo: true });
+      target: [dc[0], this.y + 2, dc[1]], apex: E[1] + (mega ? 560 : 440), psi: Math.atan2(ux, uz),
+      runA: [xc, this.y + 2, zA], runB: [xc, this.y + 2, zB] });
     this.top = Math.max(this.top, E[1] + (mega ? 560 : 440) + 120);
     (this.c.surfStats = this.c.surfStats || []).push(`${n}${transfer ? 't' : curve ? 'c' : ''}:${touch.length}/${ENTRIES.length}`);
     // the deck reaches back to the room's centre line, so it joins the exit floor
