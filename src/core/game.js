@@ -554,6 +554,7 @@ export class Game {
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         const mag = Math.min(1, Math.hypot(mx, my));
+        let turn = 0;
         if (Math.abs(diff) > 2.2 && mag > 0.3) {
           // stick pulled back: air brake (no 180° swing)
           const ns = Math.max(0, hs - 1500 * mag * DT);
@@ -561,7 +562,7 @@ export class Game {
         } else {
           // slower flights turn sharper, so short precise hops are easy to land
           const maxTurn = (4.2 + 3.2 * clamp(1 - hs / 600, 0, 1)) * DT;
-          const turn = clamp(diff, -maxTurn, maxTurn);
+          turn = clamp(diff, -maxTurn, maxTurn);
           const ny = velYaw + turn;
           const ns = hs + (Math.abs(diff) < 2.2 ? Math.abs(turn) * 18 : 0);
           p.velocity[0] = -Math.sin(ny) * ns;
