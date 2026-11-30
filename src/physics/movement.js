@@ -15,6 +15,7 @@ export const MOVE = {
   maxSpeed: 290,
   jumpImpulse: 318,
   boostLift: 1.15, // speed boosters also launch you in an arc (x jump impulse)
+  fallGravity: 1.25, // descend faster than you rise: snappier, less floaty landings
   maxVelocity: 3500,
   stepSize: 18,
   minWalkNormal: 0.7,
@@ -98,7 +99,8 @@ export class Movement {
 
     // Half gravity before the move (Source StartGravity)
     const g = P.gravity * p.gravityScale;
-    if (!p.onGround) p.velocity[1] -= g * 0.5 * dt;
+    const gNow = () => (p.velocity[1] < 0 ? g * P.fallGravity : g);
+    if (!p.onGround) p.velocity[1] -= gNow() * 0.5 * dt;
 
     // Jump
     const jumpPressed = cmd.jump && (cmd.autoHop || !p.jumpHeldLast);
@@ -161,7 +163,7 @@ export class Movement {
 
     // Finish gravity
     if (!p.onGround) {
-      p.velocity[1] -= g * 0.5 * dt;
+      p.velocity[1] -= gNow() * 0.5 * dt;
     } else {
       p.velocity[1] = 0;
     }
@@ -441,4 +443,10 @@ export class Movement {
       }
     }
   }
+}
+
+// Air time of a launch with vertical speed v (rise at g, fall at g * fallGravity).
+export function airTime(v, gravityScale = 1) {
+  const g = MOVE.gravity * gravityScale;
+  return (v / g) * (1 + 1 / Math.sqrt(MOVE.fallGravity));
 }

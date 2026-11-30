@@ -553,12 +553,20 @@ export class Game {
         let diff = want - velYaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        const maxTurn = 4.2 * DT;
-        const turn = clamp(diff, -maxTurn, maxTurn);
-        const ny = velYaw + turn;
-        const ns = hs + (Math.abs(diff) < 2.6 ? Math.abs(turn) * 18 : 0);
-        p.velocity[0] = -Math.sin(ny) * ns;
-        p.velocity[2] = -Math.cos(ny) * ns;
+        const mag = Math.min(1, Math.hypot(mx, my));
+        if (Math.abs(diff) > 2.2 && mag > 0.3) {
+          // stick pulled back: air brake (no 180° swing)
+          const ns = Math.max(0, hs - 1500 * mag * DT);
+          p.velocity[0] *= ns / hs; p.velocity[2] *= ns / hs;
+        } else {
+          // slower flights turn sharper, so short precise hops are easy to land
+          const maxTurn = (4.2 + 3.2 * clamp(1 - hs / 600, 0, 1)) * DT;
+          const turn = clamp(diff, -maxTurn, maxTurn);
+          const ny = velYaw + turn;
+          const ns = hs + (Math.abs(diff) < 2.2 ? Math.abs(turn) * 18 : 0);
+          p.velocity[0] = -Math.sin(ny) * ns;
+          p.velocity[2] = -Math.cos(ny) * ns;
+        }
         forward = 0; side = 0;
         if (Math.abs(turn) > 1e-4) { run.turnTicks++; run.syncTicks++; }
       }
@@ -779,8 +787,10 @@ export class Game {
       if (o[0] > b.min[0] - 16 && o[0] < b.max[0] + 16 && o[2] > b.min[2] - 16 && o[2] < b.max[2] + 16 && o[1] >= b.min[1] - 2 && o[1] < b.max[1]) {
         const along = p.velocity[0] * b.dir[0] + p.velocity[2] * b.dir[2];
         if (along < b.power - 5) {
-          p.velocity[0] += b.dir[0] * (b.power - along);
-          p.velocity[2] += b.dir[2] * (b.power - along);
+          // aim the launch: keep only a little of the sideways drift
+          const latX = p.velocity[0] - b.dir[0] * along, latZ = p.velocity[2] - b.dir[2] * along;
+          p.velocity[0] = b.dir[0] * b.power + latX * 0.25;
+          p.velocity[2] = b.dir[2] * b.power + latZ * 0.25;
           // launch in an arc even if the player did not jump
           p.velocity[1] = Math.max(p.velocity[1], MOVE.jumpImpulse * MOVE.boostLift);
           p.onGround = false;

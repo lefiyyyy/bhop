@@ -4,7 +4,7 @@
 // Stage contents are authored with deterministic pattern helpers.
 
 import { RNG } from '../core/rng.js';
-import { MOVE } from '../physics/movement.js';
+import { MOVE, airTime } from '../physics/movement.js';
 import { STYLES } from './themes.js';
 
 const DIST = 1.12;        // hop distance scale (movement is faster than the authored baseline)
@@ -543,6 +543,7 @@ export class StagePen {
   // place a block whose centre is D away from the previous one
   place(x, D, size, opts = {}) {
     D *= DIST; // faster movement, longer hops
+    this.wasAfterRail = !!this.afterRail;
     if (this.afterRail) { size = Math.max(size, 150); this.afterRail = false; } // fair landing coming off a beam at speed
     // keep direction changes humane: at most ~37° off the room axis per hop
     const maxLat = D * 0.6;
@@ -550,11 +551,11 @@ export class StagePen {
     const lat = x - this.x;
     const prevX = this.x, prevZ = this.z, prevY = this.y - (opts.rise || 0);
     let dz;
-    if (this.first) { dz = Math.max(size / 2 + 110, D - 70); this.first = false; }
+    if (this.first) { dz = Math.max(size / 2 + 100, D - 100); this.first = false; }
     else dz = Math.sqrt(Math.max(D * D - lat * lat, (D * 0.45) ** 2));
     this.z += dz;
-    const plank = this.c.out && this.c.out.shape === 'plank' && !opts.sx && !opts.booster && !opts.pad;
-    const sx = opts.sx || (plank ? size * 1.7 : size), sz = opts.sz || (plank ? size * 0.66 : size);
+    const plank = this.c.out && this.c.out.shape === 'plank' && !opts.sx && !opts.booster && !opts.pad && !this.wasAfterRail;
+    const sx = opts.sx || (plank ? size * 1.7 : size), sz = opts.sz || (plank ? Math.max(size * 0.7, 76) : size);
     const it = { type: 'block', x, y: this.y, z: this.z, sx, sz, ...opts };
     delete it.rise;
     this.count++;
@@ -621,8 +622,8 @@ export class StagePen {
   rail(len = 448, { D = 200, width = 44, x = 0 } = {}) {
     width = Math.max(width, 64); // faster movement needs a fairer beam
     const it = this.place(x, D + len / 2 - 70, width, { sx: width, sz: len });
-    this.z += len / 2 - 70;
-    it.z = this.z - (len / 2 - 70);
+    this.z += len / 2 - 100;
+    it.z = this.z - (len / 2 - 100);
     this.tail = 220;
     this.afterRail = true;
     return this;
@@ -636,7 +637,7 @@ export class StagePen {
   boost({ power = 650, D = 190, size = 144, land = 208, gapD = 400, x = 0 } = {}) {
     // the launch speed is derived from the gap so the hop lands on the target block
     const g = this.c.def.gravity || 1;
-    power = Math.round(gapD * DIST / (2 * MOVE.jumpImpulse * MOVE.boostLift / (MOVE.gravity * g)) * 1.02);
+    power = Math.round(gapD * DIST / airTime(MOVE.jumpImpulse * MOVE.boostLift, g) * 1.02);
     // chained boosters: coming off a boost landing you are fast, so the next pad sits further out
     const chained = this.items.length && this.items[this.items.length - 1] === this.boostLand;
     this.place(x, chained ? Math.max(D, this.boostGap * 0.95) : D, size, { booster: power, mat: 'special' });

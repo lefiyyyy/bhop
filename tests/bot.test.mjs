@@ -1,7 +1,7 @@
 // Autopilot that plays every bhop course with the real movement code to prove
 // the courses are completable. node tests/bot.test.mjs [mapId]
 import { CollisionWorld, boxBrush, brushForBlock, rampBrushFromPoints } from '../src/physics/collision.js';
-import { Movement, Player, MOVE } from '../src/physics/movement.js';
+import { Movement, Player, MOVE, airTime } from '../src/physics/movement.js';
 import { MAPS, SURF_MAPS, TUTORIAL, buildCourse, dailyDef } from '../src/world/maps.js';
 
 const DT = 0.01;
@@ -54,11 +54,13 @@ function runMap(def, maxSeconds = 300) {
       p.yaw = want; forward = 1;
     } else {
       // time until we come down to the target platform's top
-      const g = MOVE.gravity * p.gravityScale;
+      const g = MOVE.gravity * p.gravityScale, gf = g * MOVE.fallGravity;
       const vy = p.velocity[1];
       const dh = p.origin[1] - tgt[1];
-      const disc = vy * vy + 2 * g * dh;
-      const tl = disc > 0 ? (vy + Math.sqrt(disc)) / g : Math.max(0.05, vy / g);
+      let tl;
+      if (vy > 0) { const hA = dh + vy * vy / (2 * g); tl = vy / g + (hA > 0 ? Math.sqrt(2 * hA / gf) : 0); }
+      else { const disc = vy * vy + 2 * gf * dh; tl = disc > 0 ? (vy + Math.sqrt(disc)) / gf : 0.05; }
+      tl = Math.max(0.05, tl);
       const rx = dx * 1.06 / Math.max(0.05, tl), rz = dz * 1.06 / Math.max(0.05, tl);
       const reqSp = Math.hypot(rx, rz);
       const velYaw = yawOf(p.velocity[0], p.velocity[2]);
@@ -83,7 +85,7 @@ function runMap(def, maxSeconds = 300) {
     let jump = !ladder;
     if (p.onGround && p.groundBrush && p.groundBrush.isPlatform) {
       const nt = d.path[Math.min(target, d.path.length - 1)];
-      const air = 2 * MOVE.jumpImpulse / (MOVE.gravity * p.gravityScale);
+      const air = airTime(MOVE.jumpImpulse, p.gravityScale);
       const need = Math.hypot(nt[0] - p.origin[0], nt[2] - p.origin[2]) / air + 30;
       const dist = Math.hypot(nt[0] - p.origin[0], nt[2] - p.origin[2]);
       if (sp > need * 1.15 && sp > 300) { jump = false; forward = 0; }
@@ -109,7 +111,7 @@ function runMap(def, maxSeconds = 300) {
     for (const b of d.boosters) {
       if (o[0] > b.min[0] - 16 && o[0] < b.max[0] + 16 && o[2] > b.min[2] - 16 && o[2] < b.max[2] + 16 && o[1] >= b.min[1] - 2 && o[1] < b.max[1]) {
         const along = p.velocity[0] * b.dir[0] + p.velocity[2] * b.dir[2];
-        if (along < b.power - 5) { p.velocity[0] += b.dir[0] * (b.power - along); p.velocity[2] += b.dir[2] * (b.power - along); p.velocity[1] = Math.max(p.velocity[1], MOVE.jumpImpulse * MOVE.boostLift); p.onGround = false; boostHold = 90; p.yaw = Math.atan2(-b.dir[0], -b.dir[2]);
+        if (along < b.power - 5) { const latX = p.velocity[0] - b.dir[0] * along, latZ = p.velocity[2] - b.dir[2] * along; p.velocity[0] = b.dir[0] * b.power + latX * 0.25; p.velocity[2] = b.dir[2] * b.power + latZ * 0.25; p.velocity[1] = Math.max(p.velocity[1], MOVE.jumpImpulse * MOVE.boostLift); p.onGround = false; boostHold = 90; p.yaw = Math.atan2(-b.dir[0], -b.dir[2]);
           const kb = d.path.findIndex(pt => Math.abs(pt[0] - b.pos[0]) < 1 && Math.abs(pt[2] - b.pos[2]) < 1); if (kb >= target - 1) target = kb + 1; }
       }
     }
