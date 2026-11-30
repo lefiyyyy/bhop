@@ -8,7 +8,7 @@ export const MOVE = {
   tickRate: 100,
   gravity: 800,
   accelerate: 6.5,
-  airAccelerate: 190,
+  airAccelerate: 220,
   airCap: 33,
   friction: 6.2,
   stopSpeed: 100,
@@ -126,7 +126,8 @@ export class Movement {
     }
     p.jumpHeldLast = cmd.jump;
 
-    if (p.onGround) this.friction(p, dt);
+    // 20 ms landing grace: a slightly late hop keeps its speed (stopping is unaffected)
+    if (p.onGround && p.groundTicks >= 3) this.friction(p, dt);
 
     this.checkVelocity(p);
 

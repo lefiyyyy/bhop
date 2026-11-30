@@ -164,7 +164,12 @@ export class Input {
   }
 
   consumeMouse() {
-    const dx = this.mouseDX + this.touch.lookDX, dy = this.mouseDY + this.touch.lookDY;
+    // touch look arrives in bursts; ease it over frames (mouse stays raw)
+    const tx = this.touch.lookDX + (this._tcx || 0), ty = this.touch.lookDY + (this._tcy || 0);
+    const ax = tx * 0.6, ay = ty * 0.6;
+    this._tcx = Math.abs(tx - ax) > 0.05 ? tx - ax : 0;
+    this._tcy = Math.abs(ty - ay) > 0.05 ? ty - ay : 0;
+    const dx = this.mouseDX + ax, dy = this.mouseDY + ay;
     this.mouseDX = 0; this.mouseDY = 0;
     this.touch.lookDX = 0; this.touch.lookDY = 0;
     return [dx, dy];

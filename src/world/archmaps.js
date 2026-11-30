@@ -231,15 +231,17 @@ export const ARCH_TUTORIAL = {
       .tip('SPEED BOOSTER! Hop onto the glowing pad and fly over the gap', 'SPEED BOOSTER! Hop onto the glowing pad and fly over the gap')
       .line(2, { D: 185, size: 150 })
       .boost({ D: 185, size: 160, gapD: 470, land: 230 })
-      .line(2, { D: 200, size: 150 }));
+      .tip('FALLING BLOCKS! They drop after you land, so keep hopping', 'FALLING BLOCKS! They drop after you land, so keep hopping')
+      .sinkers(4, { D: 200, size: 150 }));
     c.turn('right');
     c.stage({}, s => s
       .tip('GAIN SPEED: release {W} in the air and alternate {A}+left / {D}+right every jump', 'GAIN SPEED: steer left, then right, every jump. Grab the glowing CORE on the side!')
       .zig(6, { D: [185, 205], size: 140, amp: 70 })
       .secret({ side: 1, off: 200 })
       .stairs(3, { D: 190, size: 150, rise: 30 })
-      .tip('FINAL LAUNCH! Hit the pad and fly to the finish', 'FINAL LAUNCH! Hit the pad and fly to the finish')
-      .pad({ D: 190, size: 170, rise: 150, landD: 240, land: 230 }));
+      .tip('DOUBLE LAUNCH! Pad to pad, straight to the finish', 'DOUBLE LAUNCH! Pad to pad, straight to the finish')
+      .pad({ D: 190, size: 170, rise: 150, landD: 240, land: 200 })
+      .pad({ D: 200, size: 180, rise: 160, landD: 250, land: 240 }));
     c.finish();
   },
 };
