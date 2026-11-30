@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS = {
   crosshairColor: '#7CFFB2',
   touchControls: 'auto',   // auto | on | off
   autoStrafeTouch: true,
+  airControl: true,       // keyboard air steering: W follows the view, A/D carve, S brakes
   touchSensitivity: 1.0,
   showGhost: true,
   hudScale: 1,

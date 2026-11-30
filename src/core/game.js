@@ -103,7 +103,9 @@ export class Game {
   initRenderer() {
     // MSAA on the default framebuffer for the post-free tiers (sharp, no blur)
     const q0 = this.resolvedQuality();
-    const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: q0 === 'low' || q0 === 'medium', powerPreference: 'high-performance', stencil: false });
+    const desktop = SDK.deviceType() === 'desktop';
+    // (the bloom tiers anti-alias inside their own render target instead)
+    const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: (desktop && q0 !== 'high' && q0 !== 'ultra') || q0 === 'low' || q0 === 'medium', powerPreference: 'high-performance', stencil: false });
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.0;
@@ -129,14 +131,24 @@ export class Game {
     const q = this.resolvedQuality();
     this.quality = q;
     const dpr = window.devicePixelRatio || 1;
-    // never below native CSS resolution: low-end gets cheaper effects, not blur
-    const pr = { low: Math.min(dpr, 1.25), medium: Math.min(dpr, 1.5), high: Math.min(dpr, 1.5), ultra: Math.min(dpr, 2) }[q];
+    // Resolution: never below native CSS pixels (no blur), up to the screen's
+    // own density. In auto mode it then follows the frame rate (dynamic res).
+    const desktop = SDK.deviceType() === 'desktop';
+    this.prMin = Math.min(dpr, 1);
+    this.prMax = Math.min(dpr, desktop ? 2 : 1.5);
+    const start = { low: Math.min(dpr, 1.25), medium: Math.min(dpr, desktop ? 1.75 : 1.5), high: Math.min(dpr, 1.75), ultra: Math.min(dpr, 2) }[q];
+    if (this.drsPR == null || Save.s.quality !== 'auto') this.drsPR = start;
+    const pr = Math.max(this.prMin, Math.min(this.prMax, this.drsPR));
     this.basePR = pr;
     this.renderer.setPixelRatio(pr);
-    this.renderer.shadowMap.enabled = q !== 'low';
+    this.renderer.shadowMap.enabled = q !== 'low' && !this.noShadows;
     this.renderer.shadowMap.type = q === 'ultra' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    // shadows refresh a little every frame instead of a full re-render now and
+    // then (those spikes were the stutter at speed)
+    this.renderer.shadowMap.autoUpdate = true;
     this.shadowKey = '';
-    const sm = { low: 512, medium: 1024, high: 2048, ultra: 4096 }[q];
+    const sm = { low: 512, medium: 1024, high: 1024, ultra: 2048 }[q];
+    this.shadowTexel = 2800 / sm;
     this.sun.shadow.mapSize.set(sm, sm);
     if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
     const sc = this.sun.shadow.camera;
@@ -144,7 +156,7 @@ export class Game {
     sc.updateProjectionMatrix();
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 2.5;
-    this.useComposer = q === 'high' || q === 'ultra';
+    this.useComposer = (q === 'high' || q === 'ultra') && !this.noBloom;
     this.setupComposer();
     this.resize();
   }
@@ -155,7 +167,8 @@ export class Game {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, {
       type: THREE.HalfFloatType,
-      samples: this.quality === 'ultra' ? 8 : this.quality === 'high' ? 4 : 0,
+      // MSAA where it shows; dense (retina) buffers are smooth without it
+      samples: this.renderer.getPixelRatio() >= 1.75 ? 0 : this.quality === 'ultra' ? 8 : 4,
     });
     const c = new EffectComposer(this.renderer, rt);
     this.renderPass = new RenderPass(this.scene || new THREE.Scene(), this.camera || new THREE.PerspectiveCamera());
@@ -375,9 +388,9 @@ export class Game {
 
     // shadow camera follows player (snapped to texels)
     if (this.sunDir) {
-      // coarse grid: the shadow map is only re-rendered when the player enters a new cell
-      const grid = 160;
-      const cx = Math.round(ox / grid) * grid, cz = Math.round(oz / grid) * grid, cy = Math.round(oy / grid) * grid;
+      // follow the player every frame, snapped to whole shadow texels so edges don't shimmer
+      const grid = this.shadowTexel || 2.8;
+      const cx = Math.round(ox / grid) * grid, cz = Math.round(oz / grid) * grid, cy = Math.round(oy / 64) * 64;
       const key = cx + ',' + cy + ',' + cz;
       if (key !== this.shadowKey) {
         this.shadowKey = key;
@@ -385,7 +398,6 @@ export class Game {
         this.sun.position.set(cx + this.sunDir.x * 4000, cy + this.sunDir.y * 4000, cz + this.sunDir.z * 4000);
         this.sun.target.updateMatrixWorld();
         this.sun.updateMatrixWorld();
-        this.renderer.shadowMap.needsUpdate = true;
       }
     }
 
@@ -421,21 +433,43 @@ export class Game {
     if (this.fpsAcc >= 0.5) {
       this.fps = this.fpsFrames / this.fpsAcc;
       this.fpsAcc = 0; this.fpsFrames = 0;
-      // adaptive quality for 'auto'
-      if (Save.s.quality === 'auto' && this.state === 'play') {
-        if (this.fps < 50) this.lowFpsTime += 0.5; else this.lowFpsTime = Math.max(0, this.lowFpsTime - 0.25);
-        if (this.lowFpsTime > 2.5) {
-          const order = ['ultra', 'high', 'medium', 'low'];
-          const i = order.indexOf(this.quality);
-          if (i < order.length - 1) {
-            this._autoQuality = order[i + 1];
-            this.applyQuality();
-            this.ui.toast(`Graphics adjusted to ${this._autoQuality.toUpperCase()} for smoother play`, 'info');
-          }
-          this.lowFpsTime = 0;
-        }
-      }
+      // adaptive quality for 'auto': dynamic resolution first (between native
+      // CSS pixels and the screen density), cheaper effects only as a last resort
+      if (Save.s.quality === 'auto' && this.state === 'play') this.governFrameRate();
     }
+  }
+
+  governFrameRate() {
+    const fps = this.fps;
+    this.refreshEst = Math.max(this.refreshEst || 60, Math.min(240, Math.round(fps)));
+    const ok = fps >= this.refreshEst * 0.93, slow = fps < Math.min(55, this.refreshEst * 0.82);
+    this.drsSlow = slow ? (this.drsSlow || 0) + 1 : 0;
+    this.drsFast = ok ? (this.drsFast || 0) + 1 : 0;
+    this.drsHold = Math.max(0, (this.drsHold || 0) - 1);
+    const pr = this.renderer.getPixelRatio();
+    if (this.drsSlow >= 2) {
+      this.drsSlow = 0;
+      if (pr > this.prMin + 0.01) {
+        this.setRenderScale(Math.max(this.prMin, pr - 0.25));
+        this.drsHold = 20; // 10 s before trying to go back up
+      } else if (!this.noShadows && this.quality !== 'low') {
+        this.noShadows = true; this.applyQuality();
+      } else if (!this.noBloom && this.useComposer) {
+        this.noBloom = true; this.applyQuality();
+      }
+    } else if (this.drsFast >= 8 && !this.drsHold && pr < this.prMax - 0.01) {
+      this.drsFast = 0;
+      this.setRenderScale(Math.min(this.prMax, pr + 0.125));
+      this.drsHold = 6;
+    }
+  }
+
+  setRenderScale(pr) {
+    this.drsPR = pr;
+    this.renderer.setPixelRatio(pr);
+    this.basePR = pr;
+    if (this.composer) this.setupComposer();
+    this.resize();
   }
 
   render() {
@@ -547,6 +581,27 @@ export class Game {
     const assist = this.findLadder() ? null : surfAssist(p);
     const surfing = !!assist;
     if (assist && (inp.touch.active || side === 0)) { forward = assist.forward; side = assist.side; }
+    // keyboard air steering: W follows the view, A / D carve to that side,
+    // S brakes. Speed is kept; mouse strafing still adds speed on top.
+    if (!inp.touch.active && s.airControl !== false && !p.onGround && !surfing && (forward || side) && !this.findLadder()) {
+      const hs = Math.hypot(p.velocity[0], p.velocity[2]);
+      if (hs > 60) {
+        if (forward < 0) {
+          const ns = Math.max(0, hs - 950 * DT);
+          p.velocity[0] *= ns / hs; p.velocity[2] *= ns / hs;
+        } else {
+          const want = p.yaw - Math.sign(side) * (forward > 0 ? 0.6 : 0.95);
+          const velYaw = Math.atan2(-p.velocity[0], -p.velocity[2]);
+          let diff = want - velYaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          const maxTurn = (2.0 + 2.4 * clamp(1 - hs / 650, 0, 1)) * DT;
+          const ny = velYaw + clamp(diff, -maxTurn, maxTurn);
+          p.velocity[0] = -Math.sin(ny) * hs;
+          p.velocity[2] = -Math.cos(ny) * hs;
+        }
+      }
+    }
     if (inp.touch.active && s.autoStrafeTouch && !p.onGround && !surfing && !this.findLadder()) {
       const hs = Math.hypot(p.velocity[0], p.velocity[2]);
       if (hs > 120) {

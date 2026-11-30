@@ -198,7 +198,7 @@ export class HUD {
     if (speed !== this.lastSpeedShown) {
       e.num.textContent = speed;
       e.num.style.color = speedColor(speed);
-      e.gauge.style.width = `${clamp(speed / 1500, 0, 1) * 100}%`;
+      e.gauge.style.transform = `scaleX(${clamp(speed / 1500, 0, 1).toFixed(3)})`; // compositor only, no layout
       this.lastSpeedShown = speed;
     }
     // gain since last jump
@@ -223,7 +223,9 @@ export class HUD {
       if (this.last.m !== m) { e.timer.textContent = `${m} m`; this.last.m = m; }
     } else if (run.timer === 'running') {
       const ms = (game.tick - run.startTick) * 10 + game.acc * 1000;
-      e.timer.textContent = formatTime(ms);
+      // ~30 text updates a second is plenty and keeps paint work off fast frames
+      this.timerAcc = (this.timerAcc || 0) + dt;
+      if (this.timerAcc >= 0.033) { this.timerAcc = 0; e.timer.textContent = formatTime(ms); }
     } else if (run.timer === 'ready' && this.last.timer !== 'ready') {
       e.timer.textContent = 'READY';
       e.timer.classList.add('ready');

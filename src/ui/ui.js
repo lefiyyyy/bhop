@@ -910,6 +910,7 @@ export class UI {
         ${slider('fov', 'Field of view', 70, 120, 1, (v) => v + '°', 'Horizontal FOV at 4:3')}
         ${slider('viewmodelFov', 'Viewmodel FOV', 50, 90, 1, (v) => v + '°')}
         ${toggle('autoHop', 'Auto bunny hop', 'Hold jump to hop automatically on landing')}
+        ${toggle('airControl', 'Air steering', 'In the air: W follows your view, A / D carve sideways, S brakes. Mouse strafing still gains speed')}
         ${toggle('invertY', 'Invert mouse Y')}
         ${toggle('showGhost', 'Show personal-best ghost')}
         ${toggle('speedFov', 'Speed FOV effect', 'Widen the view at high speed')}
