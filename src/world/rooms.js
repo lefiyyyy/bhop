@@ -855,7 +855,7 @@ export class StagePen {
     }
     const half = Math.max(land / 2, Math.max(...touch.map(t => Math.abs(t[0] - xc)), 0) + 100);
     const dc = [xc, (zA + zB) / 2];
-    this.items.push({ type: 'launch', kind: 'gate', needJump: true, c: [E[0] + ux * 60, E[1] + 30, E[2] + uz * 60], hx: 430, hz: 430, hy0: 700, hy1: 260, r: 210,
+    this.items.push({ type: 'launch', kind: 'gate', needJump: true, c: [E[0] + ux * 260, E[1] + 30, E[2] + uz * 260], hx: 430, hz: 430, hy0: 700, hy1: 260, r: 210,
       target: [dc[0], this.y + 2, dc[1]], apex: E[1] + (mega ? 560 : 440), psi: Math.atan2(ux, uz), slowmo: true });
     this.top = Math.max(this.top, E[1] + (mega ? 560 : 440) + 120);
     (this.c.surfStats = this.c.surfStats || []).push(`${n}${transfer ? 't' : curve ? 'c' : ''}:${touch.length}/${ENTRIES.length}`);

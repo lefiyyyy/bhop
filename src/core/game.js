@@ -886,11 +886,13 @@ export class Game {
     }
     // flight rings + surf end gates: aimed arcs into the sky (slow-mo on the big ones)
     this.launchCool = Math.max(0, (this.launchCool || 0) - DT);
+    if (p.surfing) this.lastSurfAt = this.time;
     if (!this.endless && d.launchers && !this.launchCool) {
       for (const L of d.launchers) {
         const cy = o[1] + 36;
         if (o[0] > L.min[0] && o[0] < L.max[0] && o[2] > L.min[2] && o[2] < L.max[2] && cy > L.min[1] && cy < L.max[1]) {
-          if (L.needJump && !this.input.jumpHeld()) continue; // gates fire only when you press jump
+          // gates fire when you press jump just after leaving the ramp (never again on the deck)
+          if (L.needJump && (!this.input.jumpHeld() || p.surfing || this.time - (this.lastSurfAt ?? -99) > 0.8)) continue;
           const soar = 0;
           aimLaunch(p, L.target, L.apex + soar);
           this.launchCool = 0.7;

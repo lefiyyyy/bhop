@@ -39,7 +39,7 @@ function runMap(def, maxSeconds = 300) {
     d.path.forEach((pt, i) => { const dd = (pt[0] - cx) ** 2 + (pt[2] - cz) ** 2; if (dd < bd) { bd = dd; best = i; } });
     return best;
   });
-  let flip = 1, inSurf = false, launched = false, launchCool = 0;
+  let flip = 1, inSurf = false, launched = false, launchCool = 0, lastSurfTick = -999;
   let boostHold = 0;
   let maxSpeed = 0;
   for (let tick = 0; tick < maxSeconds * 100; tick++) {
@@ -141,8 +141,9 @@ function runMap(def, maxSeconds = 300) {
       }
     }
     launchCool = Math.max(0, launchCool - DT);
+    if (p.surfing) lastSurfTick = tick;
     for (const L of d.launchers || []) {
-      if (L.needJump && !process.env.GATEJUMP) continue; // the bot rides gates off naturally (GATEJUMP=1: it presses jump)
+      if (L.needJump && (!process.env.GATEJUMP || p.surfing || tick - lastSurfTick > 80)) continue; // the bot rides gates off naturally (GATEJUMP=1: it presses jump)
       const cy = o[1] + 36;
       if (!launchCool && o[0] > L.min[0] && o[0] < L.max[0] && o[2] > L.min[2] && o[2] < L.max[2] && cy > L.min[1] && cy < L.max[1]) {
         aimLaunch(p, L.target, L.apex); launched = true; launchCool = 0.7; inSurf = false;
