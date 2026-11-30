@@ -59,7 +59,7 @@ export const Store = {
   deals() {
     const s = ensure();
     const key = this.rotationKey();
-    if (s.shop.day !== key || !s.shop.deals.length) { s.shop.refreshes = 0; this.rollDeals(key, 0); }
+    if (s.shop.day !== key || !s.shop.deals.length || !s.shop.stock) { s.shop.refreshes = 0; this.rollDeals(key, 0); }
     return s.shop;
   },
 
@@ -84,6 +84,17 @@ export const Store = {
     const sigItem = `${rng.pick(KNIFE_TYPES)}:${sigSkin}`;
     s.shop.featured = mk(sigItem, rng.float(0.35, 0.5));
     s.shop.deals = [mk(pick(2, 3), rng.float(0.2, 0.35)), mk(pick(3, 4), rng.float(0.25, 0.4)), mk(pick(4, 5), rng.float(0.3, 0.45)), mk(pick(1, 3), rng.float(0.2, 0.3))];
+    // the item shop: a small hand of items at full price, rotating with the deals
+    const skinOf = (it) => it.split(':')[1];
+    const taken = new Set([sigItem, ...s.shop.deals.map(x => x.item)].map(skinOf));
+    s.shop.stock = [];
+    for (const [a, b] of [[2, 2], [2, 3], [3, 3], [3, 4], [4, 4], [4, 5], [5, 5], [5, 6]]) {
+      let it = pick(a, b), guard = 0;
+      while (taken.has(skinOf(it)) && guard++ < 40) it = pick(a, b);
+      taken.add(skinOf(it));
+      s.shop.stock.push(it);
+    }
+    s.shop.stock.sort((x, y) => itemInfo(y).rarityIndex - itemInfo(x).rarityIndex);
     s.shop.day = day;
     Save.save();
   },

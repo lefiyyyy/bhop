@@ -402,7 +402,7 @@ export function installStoreUI(UI) {
     this.shopTab = tab;
     this.game.showViewmodelInMenu = false;
     const shop = Store.deals();
-    const tabs = [['featured', 'FEATURED'], ['deals', 'DAILY DEALS'], ['skins', 'SKINS'], ['packs', 'KEYS & PACKS']];
+    const tabs = [['featured', 'FEATURED'], ['deals', 'DEALS'], ['skins', 'ITEM SHOP'], ['packs', 'KEYS & PACKS']];
     let body = '';
     if (tab === 'featured') body = this.shopFeatured(shop);
     else if (tab === 'deals') body = this.shopDeals(shop);
@@ -471,7 +471,6 @@ export function installStoreUI(UI) {
     const starter = BUNDLES.find(b => b.id === 'starter');
     const f = shop.featured;
     const fi = itemInfo(f.item);
-    const sig = SIGNATURE.slice(0, 6).map(s => `${KNIFE_TYPES[SIGNATURE.indexOf(s) % KNIFE_TYPES.length]}:${s}`);
     return `
       <div class="featured-grid">
         <div class="hero-offer" style="--rc:${fi.rarity.color}">
@@ -485,9 +484,9 @@ export function installStoreUI(UI) {
           ${this.bundleCard(BUNDLES.find(b => b.id === 'keys15'))}
         </div>
       </div>
-      <h3 class="section-title">SIGNATURE COLLECTION <span class="muted small">animated finishes · auras · custom trails</span></h3>
-      <div class="shop-grid">${sig.map(it => this.skinCard(it)).join('')}</div>
-      <h3 class="section-title">TODAY'S DEALS</h3>
+      <h3 class="section-title">IN THE SHOP NOW <span class="muted small">rotates every 4 hours</span></h3>
+      <div class="shop-grid">${shop.stock.slice(0, 5).map(it => this.skinCard(it)).join('')}</div>
+      <h3 class="section-title">DEALS</h3>
       <div class="shop-grid">${shop.deals.map((d, k) => this.dealCard(d, k)).join('')}</div>`;
   };
 
@@ -506,11 +505,11 @@ export function installStoreUI(UI) {
     </div>`;
   };
 
+  // rotating item shop: a few picks at full price, new stock every 4 hours
   P.shopSkins = function () {
-    const knife = this.shopKnife || 'tactical';
-    const items = Object.keys(SKINS).map(s => `${knife}:${s}`).sort((a, b) => itemInfo(b).rarityIndex - itemInfo(a).rarityIndex);
-    return `<div class="tabs sub">${KNIFE_TYPES.map(k => `<button class="tab ${k === knife ? 'active' : ''}" data-knife="${k}">${esc(WEAPONS[k].name.toUpperCase())}</button>`).join('')}</div>
-      <div class="shop-grid">${items.map(it => this.skinCard(it)).join('')}</div>`;
+    const shop = Store.deals();
+    return `<h3 class="section-title">ITEM SHOP <span class="muted small">new stock in <b class="timer rot" data-until="${Date.now() + Store.msToRotation()}">${timeLeft(Store.msToRotation())}</b> · every skin can also drop from crates</span></h3>
+      <div class="shop-grid wide">${shop.stock.map(it => this.skinCard(it)).join('')}</div>`;
   };
 
   P.bundleCard = function (b) {

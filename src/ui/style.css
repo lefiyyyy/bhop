@@ -1389,3 +1389,4 @@ body.h700 .h4-speedo .lbl { font-size: 11px; padding: 3px 9px; }
 .reveal .wp { color: #e3ecff; font-family: var(--game); font-weight: 400; font-size: 22px; letter-spacing: .14em; text-shadow: var(--ol-s); }
 .modal-wrap.reveal-wrap { backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   background: radial-gradient(circle at 50% 56%, transparent 0 20%, color-mix(in srgb, var(--rc) 28%, transparent) 34%, rgba(10,18,56,.55) 62%, rgba(8,12,36,.82) 100%) !important; }
+.section-title .timer, .refresh-row .timer, .page .timer.rot { color: #ffd23c; text-shadow: var(--ol-s); font-family: var(--game); font-weight: 400; }
