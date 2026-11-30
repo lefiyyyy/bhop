@@ -1,6 +1,6 @@
 // Build-time configuration.
 export const CONFIG = {
-  title: 'AIRSTRAFE',
+  title: 'Bunny Hop',
   version: '1.0.0',
   saveKey: 'airstrafe_save_v1',
   // CrazyGames Basic Launch: ads are disabled by the platform. Rewarded-ad buttons

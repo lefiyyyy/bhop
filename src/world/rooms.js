@@ -446,7 +446,7 @@ export class RoomCourse {
       const b = this.box(it.c[0] - it.hx, it.c[1] - it.hy0, it.c[2] - it.hz, it.c[0] + it.hx, it.c[1] + it.hy1, it.c[2] + it.hz);
       const d = this.dirLocal(Math.sin(it.psi || 0), Math.cos(it.psi || 0));
       this.launchers.push({ min: b.min, max: b.max, pos: this.w(it.c[0], it.c[1], it.c[2]), target: this.w(it.target[0], it.target[1], it.target[2]),
-        apex: this.y + it.apex, kind: it.kind, r: it.r, dir: [d[0], d[2]], slowmo: !!it.slowmo });
+        apex: this.y + it.apex, kind: it.kind, r: it.r, dir: [d[0], d[2]], slowmo: !!it.slowmo, needJump: !!it.needJump });
     } else if (it.type === 'coin') {
       this.coins.push(this.w(it.pos[0], it.pos[1], it.pos[2]));
     } else if (it.type === 'ladder') {
@@ -628,7 +628,16 @@ export class StagePen {
     else dz = Math.sqrt(Math.max(D * D - lat * lat, (D * 0.45) ** 2));
     this.z += dz;
     const plank = this.c.out && this.c.out.shape === 'plank' && !opts.sx && !opts.booster && !opts.pad && !this.wasAfterRail;
-    const sx = opts.sx || (plank ? size * 1.7 : size), sz = opts.sz || (plank ? Math.max(size * 0.7, 76) : size);
+    let sx = opts.sx || (plank ? size * 1.7 : size), sz = opts.sz || (plank ? Math.max(size * 0.7, 76) : size);
+    // variety: some platforms are long runways, some odd shapes (seeded per course)
+    if (!opts.sx && !opts.sz && !opts.booster && !opts.pad && !opts.kind && !opts.shape && !plank && this.c.def.variety !== false) {
+      const v = this.c.rng.float(0, 1);
+      const room = 2 * (dz - 46) - size; // keep a real gap to the next block
+      if (v < 0.24 && room > size * 1.15) sz = Math.round(Math.min(size * 2.1, room));
+      else if (v < 0.34) opts = { ...opts, shape: 'diamond' };
+      else if (v < 0.42) opts = { ...opts, shape: 'round' };
+      else if (v < 0.48) opts = { ...opts, shape: 'hex' };
+    }
     const it = { type: 'block', x, y: this.y, z: this.z, sx, sz, ...opts };
     delete it.rise;
     this.count++;
@@ -831,18 +840,28 @@ export class StagePen {
     const ex = lastSeg.T1[0] - lastSeg.T0[0], ez = lastSeg.T1[2] - lastSeg.T0[2], el = Math.hypot(ex, ez) || 1;
     const E = riderPoint(lastSeg, faceSide, faceK, fDy, el);
     const ux = ex / el, uz = ez / el;
-    const far = mega ? 1500 : 1150;
-    this.y = Math.round(E[1] - (mega ? 420 : 320));
-    const dc = [E[0] + ux * far, E[2] + uz * far];
-    const deckL = 620, deckW = 520;
-    this.items.push({ type: 'launch', kind: 'gate', c: [E[0] + ux * 60, E[1] + 30, E[2] + uz * 60], hx: 430, hz: 430, hy0: 700, hy1: 260, r: 210,
-      target: [dc[0], this.y + 2, dc[1]], apex: E[1] + (mega ? 520 : 400), psi: Math.atan2(ux, uz), slowmo: true });
-    this.top = Math.max(this.top, E[1] + (mega ? 520 : 400) + 240 + 120);
-    (this.c.surfStats = this.c.surfStats || []).push(`${n}${transfer ? 't' : curve ? 'c' : ''}:${sim.touch.length}/${ENTRIES.length}`);
-    const zA = dc[1] - deckL / 2, zB = dc[1] + deckL / 2;
+    // the deck sits where riders who just ride off the end come down; press
+    // JUMP in the gold gate at the end and you are fired high into the sky
+    // instead, in an aimed arc onto the same deck
+    const touch = sim.touch;
+    this.y = Math.round(sim.landY);
+    let zA, zB, xc;
+    if (touch.length) {
+      zA = Math.max(Math.min(...touch.map(t => t[1])) - 300, Math.max(...segs.slice(-3).map(sg => Math.max(sg.pts.T1[2], sg.pts.L1[2], sg.pts.R1[2]))) + 60);
+      zB = Math.max(...touch.map(t => t[1])) + 150;
+      xc = touch.reduce((a, t) => a + t[0], 0) / touch.length;
+    } else {
+      this.y = Math.round(E[1] - 320); zA = E[2] + uz * 700; zB = zA + 600; xc = E[0] + ux * 900;
+    }
+    const half = Math.max(land / 2, Math.max(...touch.map(t => Math.abs(t[0] - xc)), 0) + 100);
+    const dc = [xc, (zA + zB) / 2];
+    this.items.push({ type: 'launch', kind: 'gate', needJump: true, c: [E[0] + ux * 60, E[1] + 30, E[2] + uz * 60], hx: 430, hz: 430, hy0: 700, hy1: 260, r: 210,
+      target: [dc[0], this.y + 2, dc[1]], apex: E[1] + (mega ? 560 : 440), psi: Math.atan2(ux, uz), slowmo: true });
+    this.top = Math.max(this.top, E[1] + (mega ? 560 : 440) + 120);
+    (this.c.surfStats = this.c.surfStats || []).push(`${n}${transfer ? 't' : curve ? 'c' : ''}:${touch.length}/${ENTRIES.length}`);
     // the deck reaches back to the room's centre line, so it joins the exit floor
-    const x0 = Math.min(dc[0] - deckW / 2, -160), x1 = Math.max(dc[0] + deckW / 2, 160);
-    this.items.push({ type: 'block', x: (x0 + x1) / 2, y: this.y, z: dc[1], sx: Math.round(x1 - x0), sz: deckL, mat: 'special', landing: true });
+    const x0 = Math.min(xc - half, -160), x1 = Math.max(xc + half, 160);
+    this.items.push({ type: 'block', x: (x0 + x1) / 2, y: this.y, z: dc[1], sx: Math.round(x1 - x0), sz: Math.round(zB - zA), mat: 'special', landing: true });
     this.maxX = Math.max(this.maxX, Math.abs(x0), Math.abs(x1));
     this.x = 0;
     this.z = zB - 90;                 // braked to bhop speed: next hops measure from the far end

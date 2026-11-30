@@ -114,7 +114,7 @@ export class Game {
     r.shadowMap.autoUpdate = false; // re-rendered only when the shadow area moves
     this.shadowKey = '';
     this.renderer = r;
-    setMaxAnisotropy(Math.min(8, r.capabilities.getMaxAnisotropy()));
+    setMaxAnisotropy(Math.min(desktop ? 8 : 2, r.capabilities.getMaxAnisotropy()));
   }
 
   resolvedQuality() {
@@ -134,9 +134,10 @@ export class Game {
     // Resolution: never below native CSS pixels (no blur), up to the screen's
     // own density. In auto mode it then follows the frame rate (dynamic res).
     const desktop = SDK.deviceType() === 'desktop';
-    this.prMin = Math.min(dpr, 1);
-    this.prMax = Math.min(dpr, desktop ? 2 : 1.5);
-    const start = { low: Math.min(dpr, 1.25), medium: Math.min(dpr, desktop ? 1.75 : 1.5), high: Math.min(dpr, 1.75), ultra: Math.min(dpr, 2) }[q];
+    // phones: never below 1.25x (crisp text and edges), up to 2x when the GPU keeps up
+    this.prMin = Math.min(dpr, desktop ? 1 : 1.25);
+    this.prMax = Math.min(dpr, 2);
+    const start = { low: Math.min(dpr, 1.5), medium: Math.min(dpr, desktop ? 1.75 : 1.5), high: Math.min(dpr, 1.75), ultra: Math.min(dpr, 2) }[q];
     if (this.drsPR == null || Save.s.quality !== 'auto') this.drsPR = start;
     const pr = Math.max(this.prMin, Math.min(this.prMax, this.drsPR));
     this.basePR = pr;
@@ -222,6 +223,7 @@ export class Game {
     const level = new Level(this, data, this.quality);
     this.scene.add(level.group);
     this.level = level;
+    this.lowSpecMaterials();
     this.movement = new Movement(level.world);
     const th = THEMES[data.theme];
     this.theme = th;
@@ -771,6 +773,16 @@ export class Game {
     if (v > 650) this.shake = Math.min(1, (v - 650) / 600);
     Audio.land(strength, this.surfaceType());
     if (v > 380) this.effects.ring(p.origin[0], p.origin[1], p.origin[2], '#ffffff', 16, 140 + v * 0.1, 10, 0.4);
+    else if (v > 160) this.effects.ring(p.origin[0], p.origin[1] + 1, p.origin[2], '#ffffff', 10, 70 + v * 0.15, 6, 0.28);
+  }
+
+  // low-end GPUs: drop normal maps (the costliest shading) instead of resolution
+  lowSpecMaterials() {
+    if (this.quality !== 'low' || !this.level) return;
+    this.level.group.traverse((o) => {
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of ms) if (m.normalMap) { m.normalMap = null; m.needsUpdate = true; }
+    });
   }
 
   inZone(z, pad = 0) {
@@ -878,7 +890,8 @@ export class Game {
       for (const L of d.launchers) {
         const cy = o[1] + 36;
         if (o[0] > L.min[0] && o[0] < L.max[0] && o[2] > L.min[2] && o[2] < L.max[2] && cy > L.min[1] && cy < L.max[1]) {
-          const soar = L.kind === 'gate' && this.input.jumpHeld() ? 240 : 0;
+          if (L.needJump && !this.input.jumpHeld()) continue; // gates fire only when you press jump
+          const soar = 0;
           aimLaunch(p, L.target, L.apex + soar);
           this.launchCool = 0.7;
           Audio.boost(); Audio.pad();

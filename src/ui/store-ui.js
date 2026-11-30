@@ -58,7 +58,7 @@ export function installStoreUI(UI) {
     const navBadge = { shop: Store.deals().featured && !Store.deals().featured.bought ? '!' : 0, crates: (pend.freeCrate ? 1 : 0) + pend.tokens, pass: pend.pass, missions };
     return `
       <div class="topbar">
-        ${back ? `<button class="btn ghost small back-btn" data-back="${back}">${ICON.back} BACK</button>${title ? `<div class="page-title title-sm">${title}</div>` : ''}` : `<div class="logo brand"><span class="l1">AIRSTRAFE</span></div>`}
+        ${back ? `<button class="btn ghost small back-btn" data-back="${back}">${ICON.back} BACK</button>${title ? `<div class="page-title title-sm">${title}</div>` : ''}` : `<div class="logo brand"><span class="l1">BUNNY HOP</span></div>`}
         <nav class="mainnav">${nav.map(([k, label, ic]) => `<button class="navbtn ${cur === k ? 'on' : ''}" data-nav="${k}">${ic}<span>${label}</span>${navBadge[k] ? badge(navBadge[k]) : ''}</button>`).join('')}</nav>
         <div class="spacer"></div>
         <div class="wallet">
@@ -160,7 +160,7 @@ export function installStoreUI(UI) {
       <div class="screen home home4 ${intro ? 'intro' : ''}">
         <div class="h4-shade"></div>
         <header class="h4-top">
-          <div class="h4-logo"><span class="a">AIR</span><span class="b">STRAFE</span><i class="hopdot"></i></div>
+          <div class="h4-logo"><span class="a">BUNNY</span><span class="b">HOP</span><i class="hopdot"></i></div>
           <div class="spacer"></div>
           <button class="h4-pill coins-chip" data-nav="shop"><span class="coin-ico"></span><b class="coin-val">${formatNumber(d.coins)}</b><i>+</i></button>
           <button class="h4-pill keys-chip" data-nav="packs">${KEY_ICO}<b class="key-val">${Store.keys}</b><i>+</i></button>

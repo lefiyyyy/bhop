@@ -1,4 +1,4 @@
-# AIRSTRAFE — Bhop & Surf
+# Bunny Hop — Bhop & Surf
 
 First-person bunny-hop / surf movement game for the web (Three.js + Vite).
 

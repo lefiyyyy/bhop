@@ -7,7 +7,7 @@ export const ARCH_MAPS = [
     id: 'b01', name: 'Toy Box', style: 'toys', tier: 1, seed: 11,
     build: (c) => {
       c.start();
-      c.stage({}, s => s.line(6, { D: 185, size: 136 }).secret({ side: 1 }));
+      c.stage({}, s => s.line(3, { D: 185, size: 150 }).pillars(3, { D: 190, size: 120, amp: 70 }).ring({ far: 660, dy: 100, side: -120, size: 200 }).secret({ side: 1 }));
       c.stage({}, s => s.zig(7, { D: 190, size: 128, amp: 64 }));
       c.turn('right');
       c.stage({}, s => s.line(2, { D: 190, size: 136 }).surf(1));
@@ -311,7 +311,7 @@ export const ARCH_MAPS = [
       c.turn('right');
       c.stage({}, s => s.zig(8, { D: [222, 242], size: 98, amp: 110 }).secret({ side: 1 }));
       c.stage({}, s => s.line(3, { D: 224, size: 102 }).rail(480, { D: 232, width: 64 }).wave(5, { D: 235, size: 98, amp: 160, period: 5 }));
-      c.stage({}, s => s.line(2, { D: 212, size: 120 }).surf(4, { curve: 0.35 }));
+      c.stage({}, s => s.line(2, { D: 212, size: 120 }).surf(3, { curve: 0.4 }));
       c.finish();
     },
   },
@@ -396,7 +396,7 @@ export const ARCH_MAPS = [
       c.turn('right');
       c.stage({}, s => s.pad({ power: 660, rise: 280, landD: 349 }).sinkZig(7, { D: 276, size: 84, amp: 120 }).secret({ side: -1 }));
       c.stage({}, s => s.boost({ power: 900, gapD: 570 }).diag(6, { D: 285, size: 80, from: 220, to: -220 }).secret({ side: 1 }));
-      c.stage({}, s => s.line(2, { D: 222, size: 114 }).surf(6, { curve: 0.3 }));
+      c.stage({}, s => s.line(2, { D: 222, size: 114 }).surf(3, { curve: 0.35 }));
       c.finish();
     },
   },
@@ -444,14 +444,16 @@ export const ARCH_MAPS = [
 ];
 
 export const ARCH_TUTORIAL = {
-  id: 'tutorial', name: 'Training Ground', style: 'toys', tier: 0, seed: 7, tutorial: true,
+  id: 'tutorial', name: 'Training Ground', style: 'sakura', tier: 0, seed: 7, tutorial: true,
   build: (c) => {
     c.start();
     c.stage({}, s => s
       .tip('MOVE with {W}{A}{S}{D}, look with the MOUSE and press {SPACE} to jump onto the blocks', 'Drag the LEFT side to move, the RIGHT side to look. Tap {JUMP} onto the blocks', 1200)
-      .line(4, { D: 175, size: 170 })
+      .line(2, { D: 175, size: 190 })
+      .tip('FLIGHT RING! Jump through it', 'FLIGHT RING! Jump through it')
+      .ring({ far: 640, dy: 140, side: 0, size: 240 })
       .tip('LAUNCH PAD! Land on the orange pad and it throws you up', 'LAUNCH PAD! Land on the orange pad and it throws you up')
-      .pad({ D: 185, size: 170, rise: 160, landD: 230, land: 220 }));
+      .pad({ D: 185, size: 180, rise: 170, landD: 230, land: 230 }));
     c.stage({}, s => s
       .tip('HOLD {SPACE} to BUNNY HOP. Never stop on the ground and you keep all your speed', 'HOLD {JUMP} to BUNNY HOP. Never stop on the ground and you keep all your speed')
       .line(4, { D: 182, size: 155 })
@@ -475,7 +477,7 @@ export const ARCH_TUTORIAL = {
       .tip('SKETCHY PILLARS! Tiny tops at odd heights. Keep hopping, don\'t stop', 'SKETCHY PILLARS! Tiny tops at odd heights. Keep hopping, don\'t stop')
       .pillars(4, { D: 190, size: 112, amp: 60 }));
     c.stage({}, s => s
-      .tip('SURF RAMP! Land on the slope and ride it down. At the end the GOLD GATE fires you into the sky: hold {SPACE} to fly higher', 'SURF RAMP! Land on the slope and ride it down. At the end the GOLD GATE fires you into the sky: hold {JUMP} to fly higher')
+      .tip('SURF RAMP! Land on the slope and ride it down. Press {SPACE} in the GOLD GATE at the end to blast into the sky', 'SURF RAMP! Land on the slope and ride it down. Press {JUMP} in the GOLD GATE at the end to blast into the sky')
       .line(2, { D: 185, size: 150 })
       .surf(1));
     c.turn('right');

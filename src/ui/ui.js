@@ -97,7 +97,7 @@ export class UI {
     const pct = Math.min(100, d.xp / xpForLevel(d.level) * 100);
     return `
       <div class="topbar">
-        ${back ? `<button class="btn ghost small back-btn" data-back="${back}">${ICON.back} BACK</button><div class="page-title title-sm" style="font-size:20px">${title}</div>` : (hideLogo ? '' : `<div class="logo"><span class="l1">AIRSTRAFE</span></div>`)}
+        ${back ? `<button class="btn ghost small back-btn" data-back="${back}">${ICON.back} BACK</button><div class="page-title title-sm" style="font-size:20px">${title}</div>` : (hideLogo ? '' : `<div class="logo"><span class="l1">BUNNY HOP</span></div>`)}
         <div class="spacer"></div>
         <div class="profile" title="${r.name}">
           <div class="rank-emblem" style="--rc:${r.color}"><span>${d.level}</span></div>
@@ -163,7 +163,7 @@ export class UI {
         ${this.topbar(null, '', true)}
         <div class="menu-main">
           <div class="menu-hero">
-            <div class="logo"><span class="l1">AIRSTRAFE</span><span class="l2">BHOP · SURF · SPEED</span></div>
+            <div class="logo"><span class="l1">BUNNY HOP</span><span class="l2">BHOP · SURF · SPEED</span></div>
             <div class="tag">Chain perfect hops, carve through the air, never touch the ground.</div>
           </div>
           <button class="play-btn b-play">${ICON.play}<div>${d.tutorialDone ? 'PLAY' : 'START TRAINING'}<small>${d.tutorialDone ? (nextMap ? 'NEXT: ' + esc(nextMap.name.toUpperCase()) : 'CAMPAIGN') : 'LEARN TO BHOP IN 2 MINUTES'}</small></div></button>
