@@ -467,6 +467,7 @@ export class UI {
     this.html(`
       <div class="modal-wrap">
         <div class="modal panel finish">
+          <div class="fin-cols"><div class="fin-a">
           <h2>${isTut ? 'TRAINING COMPLETE' : 'COURSE COMPLETE'}</h2>
           <div class="medal-wrap">
             <div class="medal big m${r.medal}"></div>
@@ -478,6 +479,7 @@ export class UI {
             </div>
           </div>
           ${md ? `<div class="medal-row" style="justify-content:center">${[1, 2, 3, 4].map(k => `<span class="medal-target"><span class="medal m${k}"></span>${formatTime(md[['', 'bronze', 'silver', 'gold', 'author'][k]])}</span>`).join('')}</div>` : ''}
+          </div><div class="fin-b">
           <div class="stat-grid">
             <div class="stat"><div class="k">Max speed</div><div class="v">${Math.round(r.maxSpeed)}</div></div>
             <div class="stat"><div class="k">Avg speed</div><div class="v">${Math.round(r.avgSpeed)}</div></div>
@@ -501,6 +503,7 @@ export class UI {
             <button class="btn b-retry">${ICON.refresh} RETRY</button>
             <button class="btn ghost b-menu">${ICON.home} MENU</button>
           </div>
+          </div></div>
         </div>
       </div>`);
     this.countUp();
@@ -534,9 +537,11 @@ export class UI {
     this.html(`
       <div class="modal-wrap">
         <div class="modal panel finish">
+          <div class="fin-cols"><div class="fin-a">
           <h2>RUN OVER</h2>
           <div class="time">${formatNumber(r.meters)} m</div>
           ${r.newBest ? '<div style="text-align:center"><span class="new-pb">NEW BEST DISTANCE</span></div>' : `<div class="delta" style="color:var(--muted)">BEST ${formatNumber(r.best)} m</div>`}
+          </div><div class="fin-b">
           <div class="stat-grid">
             <div class="stat"><div class="k">Max speed</div><div class="v">${Math.round(r.maxSpeed)}</div></div>
             <div class="stat"><div class="k">Jumps</div><div class="v">${r.jumps}</div></div>
@@ -554,6 +559,7 @@ export class UI {
             <button class="btn primary b-again">${ICON.refresh} PLAY AGAIN</button>
             <button class="btn ghost b-menu">${ICON.home} MENU</button>
           </div>
+          </div></div>
         </div>
       </div>`);
     this.countUp();

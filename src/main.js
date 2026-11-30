@@ -192,8 +192,10 @@ function addSkipTraining(ui) {
   });
   document.getElementById('overlay').appendChild(btn);
   const check = setInterval(() => {
-    if (ui.screen === 'menu' || ui.screen === 'finish' || Save.data.tutorialDone) { btn.remove(); clearInterval(check); }
-  }, 500);
+    if (ui.screen === 'menu' || ui.screen === 'finish' || Save.data.tutorialDone) { btn.remove(); clearInterval(check); return; }
+    // only while actually playing: never over the pause screen or settings
+    btn.style.display = ui.game && ui.game.state === 'play' ? '' : 'none';
+  }, 150);
 }
 
 boot();

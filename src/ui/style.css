@@ -1391,3 +1391,71 @@ body.h700 .h4-speedo .lbl { font-size: 11px; padding: 3px 9px; }
   background: radial-gradient(circle at 50% 56%, transparent 0 20%, color-mix(in srgb, var(--rc) 28%, transparent) 34%, rgba(10,18,56,.55) 62%, rgba(8,12,36,.82) 100%) !important; }
 .section-title .timer, .refresh-row .timer, .page .timer.rot { color: #ffd23c; text-shadow: var(--ol-s); font-family: var(--game); font-weight: 400; }
 .reveal .rays { opacity: .55 !important; -webkit-mask-image: radial-gradient(circle, transparent 0 22%, #000 46%); mask-image: radial-gradient(circle, transparent 0 22%, #000 46%); }
+
+/* ================================================================ RESULTS v6
+   Opaque panels (no backdrop blur: WebKit drew the frosted panel over its own
+   text), dark readable numbers, and a two-column layout that fits short
+   landscape phone screens. Panels scroll instead of spilling content. */
+.panel, .modal { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.modal { max-height: calc(100% - 8px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.modal.finish { background: #ffffff; color: var(--text); }
+.modal.finish h2 { color: var(--ink); font-family: var(--game); font-weight: 400; letter-spacing: .04em; text-shadow: none; }
+.finish .time { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--ink); -webkit-text-fill-color: var(--ink); filter: none; font-family: var(--game); font-weight: 400; letter-spacing: .02em; text-shadow: 0 4px 0 rgba(15,29,77,.14); }
+.finish .stat { background: #f3f6fb; }
+.finish .stat .k { color: var(--muted); }
+.finish .stat .v { color: var(--text); -webkit-text-fill-color: var(--text); font-weight: 700; }
+.finish .reward { color: var(--text); }
+.finish .new-pb { color: var(--ink); }
+.fin-cols { display: flex; flex-direction: column; gap: 16px; }
+.fin-a, .fin-b { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+@media (max-height: 560px) and (min-width: 480px) {
+  #ui-root .modal-wrap { padding: 6px; }
+  #ui-root .modal.finish { width: min(900px, 98vw); padding: 12px 14px; gap: 8px; max-height: calc(100% - 4px); }
+  #ui-root .fin-cols { flex-direction: row; align-items: center; gap: 14px; }
+  #ui-root .fin-a { flex: 0 0 37%; gap: 6px; }
+  #ui-root .fin-b { flex: 1; gap: 8px; }
+  #ui-root .modal.finish h2 { font-size: 19px; }
+  #ui-root .finish .medal-wrap { gap: 10px; }
+  #ui-root .finish .medal.big { width: 52px; height: 52px; }
+  #ui-root .finish .medal-name { font-size: 13px; letter-spacing: .14em; }
+  #ui-root .finish .time { font-size: 30px; text-shadow: 0 2px 0 rgba(15,29,77,.14); }
+  #ui-root .finish .delta { font-size: 12px; letter-spacing: .04em; }
+  #ui-root .finish .new-pb { font-size: 10px; padding: 2px 8px; letter-spacing: .12em; }
+  #ui-root .finish .medal-row { gap: 4px 8px; }
+  #ui-root .finish .medal-target { font-size: 11px; gap: 4px; }
+  #ui-root .finish .medal-target .medal { width: 12px; height: 12px; }
+  #ui-root .finish .stat-grid { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #ui-root .finish .stat { padding: 5px 8px; }
+  #ui-root .finish .stat .k { font-size: 9px; letter-spacing: .08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #ui-root .finish .stat .v { font-size: 16px; }
+  #ui-root .finish .rewards { gap: 8px; }
+  #ui-root .finish .reward { font-size: 14px; padding: 4px 10px; gap: 6px; }
+  #ui-root .finish .actions { gap: 8px; flex-wrap: nowrap; }
+  #ui-root .finish .actions .btn { padding: 7px 12px; font-size: 15px; min-height: 0; white-space: nowrap; }
+}
+@media (max-height: 330px) and (min-width: 480px) {
+  #ui-root .finish .medal-row { display: none; }
+  #ui-root .modal.finish h2 { font-size: 16px; }
+  #ui-root .finish .time { font-size: 26px; }
+  #ui-root .finish .stat .v { font-size: 14px; }
+}
+
+/* pause on short screens: drop the controls card instead of showing an empty header */
+body.compact .pause-card + .pause-card { display: none; }
+@media (max-height: 420px) {
+  #ui-root .pause-screen { padding: 12px 22px; gap: 14px; }
+  #ui-root .pause-title { font-size: 46px; }
+  #ui-root .pause-map { font-size: 11px; }
+  #ui-root .pause-map b { font-size: 13px; }
+  #ui-root .pause-actions { gap: 7px; margin-top: 4px; }
+  #ui-root .pause-actions .btn { font-size: 15px; padding: 8px 18px; }
+  #ui-root .pause-actions .btn.primary { font-size: 18px; padding: 10px 20px; }
+  #ui-root .pause-card { padding: 10px 12px; }
+  #ui-root .pause-card h4 { font-size: 11px; margin-bottom: 6px; }
+  #ui-root .pause-stats { gap: 5px; }
+  #ui-root .pause-stats .stat { padding: 5px 8px; }
+  #ui-root .pause-stats .stat .k { font-size: 9px; letter-spacing: .08em; }
+  #ui-root .pause-stats .stat .v { font-size: 15px; }
+  #ui-root .pause-medals { gap: 8px; margin-top: 6px; }
+  #ui-root .pause-medals .medal-target { font-size: 11px; }
+}
