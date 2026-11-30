@@ -131,6 +131,50 @@ const TRICKS = {
       o.release = air > 0 && air < 1;
     },
   },
+  // ---- extra tricks (flip / gut / huntsman / karambit / palm) ----
+  flipOpen: {
+    dur: 1.1, fn: (t, o) => {
+      const close = easeInOut(seg(t, 0, 0.25)), open = easeOutBack(seg(t, 0.5, 0.68));
+      o.handleA = Math.PI * 0.97 * close * (1 - open);
+      o.aRot.z = bell(seg(t, 0.45, 0.85)) * 0.28;
+      o.aPos.y = -bell(seg(t, 0, 0.5)) * 1.2 + bell(seg(t, 0.5, 0.85)) * 1.6;
+    },
+  },
+  cartwheel: {
+    dur: 1.0, fn: (t, o, k) => {
+      o.pivot = k.ringAt || null;
+      o.kRot.x = easeInOut(t) * Math.PI * 4;
+      o.aRot.y = bell(t) * 0.25;
+      o.aPos.y = bell(t) * 1.2;
+    },
+  },
+  hookFlick: {
+    dur: 0.7, fn: (t, o) => {
+      const a = bell(seg(t, 0, 0.6));
+      o.kRot.x = -a * 1.3;
+      o.kRot.z = Math.sin(t * Math.PI * 2) * 0.3;
+      o.aPos.z = -a * 3;
+      o.aRot.x = a * 0.2;
+    },
+  },
+  palmSpin: {
+    dur: 1.3, fn: (t, o) => {
+      const lay = easeInOut(seg(t, 0, 0.15)) * (1 - easeInOut(seg(t, 0.85, 1)));
+      o.kRot.x = -lay * Math.PI / 2;
+      o.kRot.z = easeInOut(seg(t, 0.12, 0.88)) * Math.PI * 6;
+      o.aPos.y = lay * 1.5;
+      o.aRot.x = lay * 0.3;
+    },
+  },
+  heavySlam: {
+    dur: 1.0, fn: (t, o) => {
+      const u = seg(t, 0.1, 0.75);
+      const sl = u < 0.5 ? easeOut(u * 2) * 0.5 : 0.5 + easeInOut((u - 0.5) * 2) * 0.5;
+      o.kRot.z = -sl * Math.PI * 2;
+      o.aPos.y = bell(seg(t, 0, 0.5)) * 3 - bell(seg(t, 0.75, 1)) * 2;
+      o.aRot.x = -bell(seg(t, 0.75, 1)) * 0.25;
+    },
+  },
   toss: {
     dur: 0.9, fn: (t, o) => {
       const air = seg(t, 0.1, 0.85);
@@ -146,11 +190,15 @@ const TRICK_LABELS = {
   twirl: 'TWIRL', doubleTwirl: 'DOUBLE TWIRL', roll: 'KNUCKLE ROLL', helicopter: 'HELICOPTER', flip: 'FLIP', bigFlip: 'SKY FLIP',
   throwCatch: 'OVER THE TOP', bladeDance: 'BLADE DANCE', reverseGrip: 'REVERSE FLICK', ringSpin: 'RING SPIN', ringStorm: 'RING STORM',
   balisongAerial: 'AERIAL', balisongFan: 'FAN', balisongStorm: 'BUTTERFLY STORM', toss: 'TOSS',
+  flipOpen: 'FLIP OPEN', cartwheel: 'CARTWHEEL', hookFlick: 'HOOK FLICK', palmSpin: 'PALM SPIN', heavySlam: 'HAMMER',
 };
 
 const TRICKSETS = {
   tactical: [['twirl', 'roll', 'reverseGrip'], ['doubleTwirl', 'flip', 'bladeDance'], ['bigFlip', 'helicopter', 'throwCatch']],
-  talon: [['ringSpin', 'twirl'], ['ringSpin', 'reverseGrip', 'roll'], ['ringStorm', 'bigFlip', 'throwCatch']],
+  talon: [['ringSpin', 'cartwheel'], ['cartwheel', 'reverseGrip', 'ringSpin'], ['ringStorm', 'cartwheel', 'throwCatch']],
+  flip: [['flipOpen'], ['flipOpen', 'twirl'], ['flipOpen', 'bigFlip', 'throwCatch']],
+  gut: [['hookFlick', 'twirl'], ['hookFlick', 'roll', 'reverseGrip'], ['palmSpin', 'hookFlick', 'throwCatch']],
+  huntsman: [['heavySlam'], ['twirl', 'heavySlam'], ['bigFlip', 'heavySlam', 'throwCatch']],
   balisong: [['balisongAerial'], ['balisongAerial', 'balisongFan'], ['balisongStorm', 'balisongFan', 'throwCatch']],
   bayonet: [['twirl', 'roll'], ['flip', 'doubleTwirl', 'reverseGrip'], ['bigFlip', 'helicopter', 'throwCatch']],
   kukri: [['roll', 'twirl'], ['flip', 'bladeDance'], ['bigFlip', 'throwCatch', 'helicopter']],
@@ -163,8 +211,11 @@ const CATCH = { dur: 0.32, fn: (t, o) => { o.aPos.y = -Math.sin(t * Math.PI) * 1
 
 // full knife routines for the SPIN button (2–4 s each, original sequences)
 const ROUTINES = {
-  tactical: [['twirl', 'flip', 'doubleTwirl'], ['reverseGrip', 'bladeDance', 'throwCatch'], ['helicopter', 'bigFlip'], ['roll', 'twirl', 'throwCatch']],
-  talon: [['ringSpin', 'ringStorm'], ['twirl', 'ringSpin', 'throwCatch'], ['reverseGrip', 'ringStorm', 'bigFlip']],
+  tactical: [['twirl', 'flip', 'doubleTwirl'], ['reverseGrip', 'bladeDance', 'throwCatch'], ['helicopter', 'bigFlip'], ['roll', 'palmSpin', 'throwCatch']],
+  talon: [['ringSpin', 'ringStorm'], ['cartwheel', 'ringSpin', 'throwCatch'], ['reverseGrip', 'ringStorm', 'cartwheel'], ['cartwheel', 'palmSpin', 'ringStorm']],
+  flip: [['flipOpen', 'doubleTwirl', 'flipOpen'], ['palmSpin', 'flipOpen'], ['flipOpen', 'helicopter', 'throwCatch']],
+  gut: [['hookFlick', 'palmSpin', 'hookFlick'], ['roll', 'hookFlick', 'throwCatch'], ['reverseGrip', 'palmSpin', 'bigFlip']],
+  huntsman: [['heavySlam', 'palmSpin', 'heavySlam'], ['helicopter', 'heavySlam'], ['doubleTwirl', 'throwCatch', 'heavySlam']],
   balisong: [['balisongAerial', 'balisongFan', 'balisongStorm'], ['balisongFan', 'throwCatch'], ['balisongAerial', 'bigFlip', 'balisongAerial']],
   bayonet: [['twirl', 'flip', 'reverseGrip'], ['helicopter', 'throwCatch'], ['doubleTwirl', 'bigFlip', 'roll']],
   kukri: [['roll', 'bladeDance', 'flip'], ['helicopter', 'throwCatch'], ['twirl', 'bigFlip']],

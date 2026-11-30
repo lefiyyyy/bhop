@@ -49,6 +49,87 @@ function gripRings(group, mat, y0, y1, n, r) {
 }
 
 const BUILDERS = {
+  // flip knife: folding drop-point blade on a pivot (handles[0] = blade)
+  flip(m) {
+    const g = new THREE.Group();
+    const bladeGroup = new THREE.Group();
+    const s = new THREE.Shape();
+    s.moveTo(-1.2, 0);
+    s.lineTo(-1.3, 9.6);
+    s.quadraticCurveTo(-0.7, 13.6, 0.5, 15.2);
+    s.quadraticCurveTo(1.95, 10.6, 1.55, 0);
+    s.closePath();
+    bladeGroup.add(mesh(extrudeBlade(s, 0.3, 0.18), m.blade));
+    const tab = mesh(new THREE.BoxGeometry(1.1, 1.0, 0.35), m.accent);
+    tab.position.set(-1.75, 0.7, 0);
+    bladeGroup.add(tab);
+    g.add(bladeGroup);
+    const handle = mesh(capsule(1.05, 8.2, 1.3, 0.72), m.handle);
+    handle.position.y = -4.9;
+    g.add(handle);
+    const pivot = mesh(new THREE.CylinderGeometry(0.6, 0.6, 2.0, 16), m.accent);
+    pivot.rotation.x = Math.PI / 2;
+    pivot.position.y = -0.3;
+    g.add(pivot);
+    const spine = mesh(new THREE.BoxGeometry(0.45, 8.4, 1.0), m.accent);
+    spine.position.set(-1.3, -4.9, 0);
+    g.add(spine);
+    return { group: g, tipY: 15.2, tipX: 0.5, gripRadius: 1.25, handles: [bladeGroup, new THREE.Object3D()], folding: true };
+  },
+
+  // gut knife: hooked spine notch and a rounded belly
+  gut(m) {
+    const g = new THREE.Group();
+    const s = new THREE.Shape();
+    s.moveTo(-1.3, 0);
+    s.lineTo(-1.4, 7.0);
+    s.lineTo(-0.9, 7.5);
+    s.quadraticCurveTo(-0.1, 7.9, -0.45, 9.1);
+    s.lineTo(-1.65, 9.7);
+    s.quadraticCurveTo(-1.3, 12.8, 0.3, 13.6);
+    s.quadraticCurveTo(2.3, 9.6, 1.65, 0);
+    s.closePath();
+    g.add(mesh(extrudeBlade(s, 0.34, 0.2), m.blade));
+    const guard = mesh(new THREE.BoxGeometry(3.6, 0.6, 1.5), m.accent);
+    guard.position.y = -0.3;
+    g.add(guard);
+    const handle = mesh(capsule(1.15, 7.4, 1.15, 0.85), m.handle);
+    handle.position.y = -4.6;
+    g.add(handle);
+    gripRings(g, m.accent, -7.2, -2.4, 4, 1.3);
+    return { group: g, tipY: 13.6, tipX: 0.3, gripRadius: 1.3 };
+  },
+
+  // huntsman: big clip-point survival blade with a sawback spine
+  huntsman(m) {
+    const g = new THREE.Group();
+    const s = new THREE.Shape();
+    s.moveTo(-1.6, 0);
+    s.lineTo(-1.75, 12.0);
+    s.lineTo(-0.5, 15.0);
+    s.quadraticCurveTo(0.2, 17.6, 0.6, 19.2);
+    s.quadraticCurveTo(2.4, 13.4, 1.95, 0);
+    s.closePath();
+    g.add(mesh(extrudeBlade(s, 0.4, 0.22), m.blade));
+    for (let i = 0; i < 7; i++) {
+      const tooth = mesh(new THREE.ConeGeometry(0.38, 0.9, 4), m.blade);
+      tooth.rotation.z = Math.PI / 2;
+      tooth.position.set(-2.05, 3.2 + i * 1.2, 0);
+      g.add(tooth);
+    }
+    const guard = mesh(new THREE.BoxGeometry(5.6, 0.8, 2.0), m.accent);
+    guard.position.y = -0.4;
+    g.add(guard);
+    const handle = mesh(capsule(1.3, 8.2, 1.1, 0.9), m.handle);
+    handle.position.y = -5.4;
+    g.add(handle);
+    gripRings(g, m.accent, -8.4, -2.6, 4, 1.42);
+    const pommel = mesh(new THREE.CylinderGeometry(1.0, 1.45, 1.3, 16), m.accent);
+    pommel.position.y = -10.6;
+    g.add(pommel);
+    return { group: g, tipY: 19.2, tipX: 0.6, gripRadius: 1.4 };
+  },
+
   tactical(m) {
     const g = new THREE.Group();
     const s = new THREE.Shape();
@@ -71,28 +152,31 @@ const BUILDERS = {
     g.add(pommel);
     return { group: g, tipY: 17.2, tipX: 0.25, gripRadius: 1.3 };
   },
+  // karambit: crescent claw blade, finger ring at the pommel
   talon(m) {
     const g = new THREE.Group();
     const s = new THREE.Shape();
-    s.moveTo(-1.2, 0);
-    s.quadraticCurveTo(-1.9, 6.5, 3.2, 10.2);
-    s.quadraticCurveTo(1.2, 6.0, 1.5, 0);
+    s.moveTo(-1.3, 0);
+    s.bezierCurveTo(-2.7, 5.6, -0.6, 11.2, 5.0, 12.2);
+    s.bezierCurveTo(2.2, 9.6, 1.2, 5.2, 1.55, 0);
     s.closePath();
     const blade = mesh(extrudeBlade(s, 0.32, 0.2), m.blade);
-    blade.rotation.z = 0.25;
+    blade.rotation.z = 0.18;
     g.add(blade);
-    const handle = mesh(capsule(1.15, 7, 1.1, 0.8), m.handle);
-    handle.position.set(0.4, -4.2, 0);
-    handle.rotation.z = 0.12;
+    const handle = mesh(capsule(1.15, 6.8, 1.1, 0.8), m.handle);
+    handle.position.set(0.45, -4.1, 0);
+    handle.rotation.z = 0.14;
     g.add(handle);
-    const ring = mesh(new THREE.TorusGeometry(1.8, 0.55, 10, 28), m.accent);
+    gripRings(g, m.accent, -6.4, -2.0, 3, 1.25);
+    const ring = mesh(new THREE.TorusGeometry(1.9, 0.55, 12, 32), m.accent);
     ring.position.set(1.0, -9.8, 0);
     g.add(ring);
-    const bolster = mesh(new THREE.CylinderGeometry(1.3, 1.25, 0.8, 16), m.accent);
+    const bolster = mesh(new THREE.CylinderGeometry(1.35, 1.25, 0.8, 16), m.accent);
     bolster.position.y = -0.2;
     g.add(bolster);
-    return { group: g, tipY: 10.2, tipX: 3.4, gripRadius: 1.25, ringAt: new THREE.Vector3(1.0, -9.8, 0) };
+    return { group: g, tipY: 12.2, tipX: 5.0, gripRadius: 1.25, ringAt: new THREE.Vector3(1.0, -9.8, 0) };
   },
+
   balisong(m) {
     const g = new THREE.Group();
     const s = new THREE.Shape();

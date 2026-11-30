@@ -106,7 +106,9 @@ function pump() {
   if (pumping) return;
   pumping = true;
   const step = () => {
-    const job = queue.shift();
+    let job = queue.shift();
+    // skip work for cards that are no longer on screen (tab switched, modal closed)
+    while (job && !cache.has(job.id) && !job.els.some(el => el.isConnected)) job = queue.shift();
     if (!job) { pumping = false; return; }
     let url = cache.get(job.id);
     if (!url) {

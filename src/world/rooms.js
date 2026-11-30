@@ -220,6 +220,7 @@ export class RoomCourse {
       const k = this.stageNo % 3;
       if (k === 2) stage.pad({ D: 205, size: 152, rise: 150, landD: 245, land: 200 });
       else if (k === 0 && stage.y >= 3 * 46) stage.drop(3, { D: 210, size: 132, fall: 46, amp: 55 });
+      else if (k === 1) stage.boost({ D: 200, size: 150, gapD: 430, land: 230 });
       else stage.stairs(3, { D: 200, size: 132, rise: 30, amp: 50 });
     }
     const L = stage.z + (stage.tail ? Math.max(120, stage.tail - 70) : 0) + X;
@@ -525,8 +526,8 @@ export class StagePen {
     return this;
   }
 
-  tip(text, touch = null) {
-    this.items.push({ type: 'tip', text, touch, z0: this.z - 200, z1: this.z + 400 });
+  tip(text, touch = null, back = 200) {
+    this.items.push({ type: 'tip', text, touch, z0: this.z - back, z1: this.z + 400 });
     return this;
   }
 }

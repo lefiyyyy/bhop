@@ -782,7 +782,8 @@ export class Game {
           p.velocity[2] += b.dir[2] * (b.power - along);
           Audio.boost();
           this.effects.fountain(b.pos[0], b.pos[1], b.pos[2], '#00ffd0', 16);
-          this.fovBoost += 4;
+          this.fovBoost += 8;
+          this.shake = Math.max(this.shake, 0.25);
         }
       }
     }
@@ -793,6 +794,9 @@ export class Game {
         p.onGround = false;
         Audio.pad();
         this.effects.fountain(pd.pos[0], pd.pos[1], pd.pos[2], '#ffb020', 26);
+        this.effects.ring(pd.pos[0], pd.pos[1] + 4, pd.pos[2], '#ffd23c', 26, 220, 14, 0.5);
+        this.fovBoost += 7;
+        this.shake = Math.max(this.shake, 0.32);
       }
     }
     // tutorial tips

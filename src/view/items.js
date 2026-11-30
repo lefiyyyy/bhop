@@ -16,16 +16,19 @@ export const RARITY_INDEX = Object.fromEntries(RARITIES.map((r, i) => [r.id, i])
 
 export const WEAPONS = {
   tactical: { name: 'Tactical Knife', slot: 'knife', desc: 'Reliable clip-point blade. Smooth twirls.' },
-  talon: { name: 'Talon', slot: 'knife', desc: 'Curved claw blade with a finger ring. Ring spins.' },
-  balisong: { name: 'Balisong', slot: 'knife', desc: 'Twin-handle flipper. Insane aerial flips.' },
+  talon: { name: 'Karambit', slot: 'knife', desc: 'Crescent claw blade with a finger ring. Ring spins and cartwheels.' },
+  balisong: { name: 'Butterfly Knife', slot: 'knife', desc: 'Twin-handle flipper. Insane aerial flips.' },
   bayonet: { name: 'Trench Bayonet', slot: 'knife', desc: 'Long military blade with crossguard.' },
   kukri: { name: 'Kukri', slot: 'knife', desc: 'Forward-curved chopper. Heavy rolls.' },
   cleaver: { name: 'Cleaver', slot: 'knife', desc: 'Brutal square blade. Big flips.' },
   kunai: { name: 'Kunai', slot: 'knife', desc: 'Throwing blade with ring pommel. Toss tricks.' },
+  flip: { name: 'Flip Knife', slot: 'knife', desc: 'Folding blade that snaps open on a flick.' },
+  gut: { name: 'Gut Knife', slot: 'knife', desc: 'Hooked spine, quick hook flicks.' },
+  huntsman: { name: 'Huntsman', slot: 'knife', desc: 'Heavy sawback survival blade. Hammer flips.' },
   gloves: { name: 'Gloves', slot: 'gloves', desc: 'Tactical gloves.' },
 };
 
-export const KNIFE_TYPES = ['tactical', 'talon', 'balisong', 'bayonet', 'kukri', 'cleaver', 'kunai'];
+export const KNIFE_TYPES = ['tactical', 'talon', 'balisong', 'flip', 'gut', 'huntsman', 'bayonet', 'kukri', 'cleaver', 'kunai'];
 
 // Skin definitions. `p` = pattern generator id, colors etc. `anim` = animated skin.
 export const SKINS = {

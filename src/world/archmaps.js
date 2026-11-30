@@ -214,7 +214,7 @@ export const ARCH_TUTORIAL = {
   build: (c) => {
     c.start();
     c.stage({}, s => s
-      .tip('MOVE with {W}{A}{S}{D}, look with the MOUSE and press {SPACE} to jump onto the blocks', 'Drag the LEFT side to move, the RIGHT side to look. Tap {JUMP} onto the blocks')
+      .tip('MOVE with {W}{A}{S}{D}, look with the MOUSE and press {SPACE} to jump onto the blocks', 'Drag the LEFT side to move, the RIGHT side to look. Tap {JUMP} onto the blocks', 1200)
       .line(4, { D: 175, size: 170 })
       .tip('LAUNCH PAD! Land on the orange pad and it throws you up', 'LAUNCH PAD! Land on the orange pad and it throws you up')
       .pad({ D: 185, size: 170, rise: 160, landD: 230, land: 220 }));
