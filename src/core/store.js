@@ -3,6 +3,8 @@
 import { Save } from './save.js';
 import { Economy } from './economy.js';
 import { todayKey, RNG, hashString } from './rng.js';
+
+export const ROTATION_MS = 4 * 3600 * 1000;
 import { SKINS, SHOP_PRICE, RARITIES, RARITY_INDEX, allItems, itemInfo, CRATES, rollCrate, KNIFE_TYPES } from '../view/items.js';
 
 const MIN = 60 * 1000;
@@ -50,14 +52,18 @@ export const Store = {
   owns(item) { return d().inventory.some(e => e.item === item); },
 
   // ---- daily deals -------------------------------------------------------
+  // the shop rotates every 4 hours
+  rotationKey() { return 'r' + Math.floor(Date.now() / ROTATION_MS); },
+  msToRotation() { return ROTATION_MS - (Date.now() % ROTATION_MS); },
+
   deals() {
     const s = ensure();
-    const day = todayKey();
-    if (s.shop.day !== day || !s.shop.deals.length) this.rollDeals(day, 0);
+    const key = this.rotationKey();
+    if (s.shop.day !== key || !s.shop.deals.length) { s.shop.refreshes = 0; this.rollDeals(key, 0); }
     return s.shop;
   },
 
-  rollDeals(day = todayKey(), salt = 0) {
+  rollDeals(day = this.rotationKey(), salt = 0) {
     const s = ensure();
     const rng = new RNG(hashString(`deals:${day}:${s.created}:${salt}`));
     const pool = allItems();
@@ -87,7 +93,7 @@ export const Store = {
     const cost = 250 + s.shop.refreshes * 150;
     if (!Economy.spend(cost)) return false;
     s.shop.refreshes++;
-    this.rollDeals(todayKey(), s.shop.refreshes);
+    this.rollDeals(this.rotationKey(), s.shop.refreshes);
     return true;
   },
   refreshCost() { return 250 + ensure().shop.refreshes * 150; },

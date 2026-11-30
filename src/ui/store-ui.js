@@ -10,6 +10,7 @@ import { SKINS, RARITIES, CRATES, itemInfo, KNIFE_TYPES, WEAPONS, SHOP_PRICE } f
 import { skinSwatchURL } from '../view/skins.js';
 import { formatTime, formatNumber, todayKey } from '../core/rng.js';
 import { ICON, itemSVG, crateSVG } from './icons.js';
+import { Thumbs } from '../view/thumbs.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let uid = 0;
@@ -32,12 +33,6 @@ function timeLeft(ms) {
   if (ms <= 0) return 'READY';
   const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), s = Math.floor((ms % 60000) / 1000);
   return h ? `${h}h ${m}m` : m ? `${m}m ${s}s` : `${s}s`;
-}
-
-function untilMidnight() {
-  const now = new Date();
-  const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  return mid - now;
 }
 
 function priceTag(n, cls = '') { return `<span class="price ${cls}"><span class="coin-ico"></span>${formatNumber(n)}</span>`; }
@@ -137,6 +132,7 @@ export function installStoreUI(UI) {
     const mapId = this.menuMapId();
     if (g.state !== 'menu' || !g.data || g.data.id !== mapId) { if (g.state !== 'menu') g.toMenu(); g.setupMenuScene(mapId); }
     g.showViewmodelInMenu = true;
+    g.viewmodel.showcaseHand = false;
     g.viewmodel.setShowcase(false);
     this.restoreEquip();
     const d = Save.data;
@@ -198,8 +194,8 @@ export function installStoreUI(UI) {
 
         <section class="h4-right">
           <button class="h4-card h4-deal h4-tilt b-deal" style="--rc:${fi.rarity.color}">
-            <div class="h4-cap"><b>DEAL OF THE DAY</b><span class="timer" data-until="${Date.now() + untilMidnight()}">${timeLeft(untilMidnight())}</span></div>
-            <div class="art"><i class="rays"></i><i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i>${itemSVG(fi.weapon, skinSwatchURL(fi.skin), ++uid)}${f.bought ? '' : `<span class="h4-off">-${f.off}%</span>`}</div>
+            <div class="h4-cap"><b>HOT DEAL</b><span class="timer rot" data-until="${Date.now() + Store.msToRotation()}">${timeLeft(Store.msToRotation())}</span></div>
+            <div class="art"><i class="rays"></i><i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i>${Thumbs.wrap(f.item, itemSVG(fi.weapon, skinSwatchURL(fi.skin), ++uid))}${f.bought ? '' : `<span class="h4-off">-${f.off}%</span>`}</div>
             <div class="row">
               <div><div class="rar" style="color:${fi.rarity.color}">${fi.rarity.name}</div><div class="nm">${esc(fi.skinName)}</div><div class="wp">${esc(fi.weaponName)}</div></div>
               <div class="pr">${f.bought ? '<b class="owned">OWNED</b>' : `<s>${formatNumber(f.base)}</s>${priceTag(f.price)}`}</div>
@@ -299,7 +295,7 @@ export function installStoreUI(UI) {
       for (const el of this.root.querySelectorAll('[data-until]')) {
         const ms = +el.dataset.until - Date.now();
         el.textContent = timeLeft(ms);
-        if (ms <= 0 && el.classList.contains('chest-lbl')) { this.refreshScreen(); return; }
+        if (ms <= 0 && (el.classList.contains('chest-lbl') || el.classList.contains('rot'))) { this.refreshScreen(); return; }
       }
     }, 1000);
   };
@@ -337,6 +333,7 @@ export function installStoreUI(UI) {
         </div>
       </div>`;
     document.getElementById('overlay').appendChild(wrap);
+    Thumbs.hydrate(wrap);
     const close = () => wrap.remove();
     wrap.querySelector('.b-close').addEventListener('click', close);
     const open = (skipNow) => {
@@ -374,6 +371,7 @@ export function installStoreUI(UI) {
         </div>
       </div>`;
     document.getElementById('overlay').appendChild(wrap);
+    Thumbs.hydrate(wrap);
     Audio.reveal(Math.max(2, best));
     if (best >= 4) SDK.happytime();
     if (items.length === 1) { this.game.showViewmodelInMenu = true; this.previewItem(items[0].item); }
@@ -419,7 +417,7 @@ export function installStoreUI(UI) {
           <div class="page-head">
             <div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === tab ? 'active' : ''}" data-stab="${k}">${l}</button>`).join('')}</div>
             <div style="flex:1"></div>
-            <span class="muted small">Refreshes in <b class="timer" data-until="${Date.now() + untilMidnight()}">${timeLeft(untilMidnight())}</b></span>
+            <span class="muted small">New stock in <b class="timer rot" data-until="${Date.now() + Store.msToRotation()}">${timeLeft(Store.msToRotation())}</b></span>
           </div>
           <div class="scroll shop-body" style="flex:1">${body}</div>
         </div>
@@ -464,7 +462,7 @@ export function installStoreUI(UI) {
   P.dealCard = function (deal, key, big = false) {
     const i = itemInfo(deal.item);
     return `<div class="shop-card ${big ? 'big' : ''} ${i.rarity.id}" style="--rc:${i.rarity.color}">
-      <button class="shop-art" data-preview="${deal.item}">${itemSVG(i.weapon, skinSwatchURL(i.skin), ++uid)}<span class="off">-${deal.off}%</span>${SKINS[i.skin].fx ? '<span class="fx-tag">ANIMATED</span>' : ''}</button>
+      <button class="shop-art" data-preview="${deal.item}">${Thumbs.wrap(deal.item, itemSVG(i.weapon, skinSwatchURL(i.skin), ++uid))}<span class="off">-${deal.off}%</span>${SKINS[i.skin].fx ? '<span class="fx-tag">ANIMATED</span>' : ''}</button>
       <div class="shop-info"><div class="rar" style="color:${i.rarity.color}">${i.rarity.name}</div><div class="nm">${esc(i.skinName)}</div><div class="wp">${esc(i.weaponName)}</div></div>
       <div class="shop-buy">${deal.bought ? '<b class="owned">OWNED</b>' : `<s>${formatNumber(deal.base)}</s><button class="btn gold small" data-buydeal="${key}">${priceTag(deal.price)}</button>`}</div>
     </div>`;
@@ -478,8 +476,8 @@ export function installStoreUI(UI) {
     return `
       <div class="featured-grid">
         <div class="hero-offer" style="--rc:${fi.rarity.color}">
-          <div class="hero-label">DEAL OF THE DAY · SIGNATURE FINISH</div>
-          <button class="hero-art" data-preview="${f.item}">${itemSVG(fi.weapon, skinSwatchURL(fi.skin), ++uid)}<span class="off big">-${f.off}%</span></button>
+          <div class="hero-label">HOT DEAL · SIGNATURE FINISH · ROTATES EVERY 4H</div>
+          <button class="hero-art" data-preview="${f.item}">${Thumbs.wrap(f.item, itemSVG(fi.weapon, skinSwatchURL(fi.skin), ++uid))}<span class="off big">-${f.off}%</span></button>
           <div class="hero-meta"><div><div class="rar" style="color:${fi.rarity.color}">${fi.rarity.name} · ANIMATED · AURA</div><h3>${esc(fi.skinName)}</h3><div class="wp">${esc(fi.weaponName)}</div></div>
           <div class="hero-buy">${f.bought ? '<b class="owned">OWNED</b>' : `<s>${formatNumber(f.base)}</s><button class="btn gold big" data-buydeal="featured">${priceTag(f.price)}</button>`}</div></div>
         </div>
@@ -503,7 +501,7 @@ export function installStoreUI(UI) {
     const i = itemInfo(item);
     const owned = Store.owns(item);
     return `<div class="shop-card ${i.rarity.id}" style="--rc:${i.rarity.color}">
-      <button class="shop-art" data-preview="${item}">${itemSVG(i.weapon, skinSwatchURL(i.skin), ++uid)}${SKINS[i.skin].fx ? '<span class="fx-tag">ANIMATED</span>' : ''}</button>
+      <button class="shop-art" data-preview="${item}">${Thumbs.wrap(item, itemSVG(i.weapon, skinSwatchURL(i.skin), ++uid))}${SKINS[i.skin].fx ? '<span class="fx-tag">ANIMATED</span>' : ''}</button>
       <div class="shop-info"><div class="rar" style="color:${i.rarity.color}">${i.rarity.name}</div><div class="nm">${esc(i.skinName)}</div><div class="wp">${esc(i.weaponName)}</div></div>
       <div class="shop-buy">${owned ? '<b class="owned">OWNED</b>' : `<button class="btn small ${i.rarityIndex >= 4 ? 'gold' : ''}" data-buyskin="${item}">${priceTag(SHOP_PRICE[i.rarity.id])}</button>`}</div>
     </div>`;
@@ -544,6 +542,7 @@ export function installStoreUI(UI) {
     const prevScreen = this.screen;
     this.game.showViewmodelInMenu = true;
     this.game.viewmodel.setShowcase(true);
+    this.game.viewmodel.showcaseHand = i.slot === 'gloves';
     this.game.viewmodel.showNdc.set(0.18, 0.1);
     this.previewItem(item);
     const wrap = document.createElement('div');
@@ -554,6 +553,7 @@ export function installStoreUI(UI) {
       <div class="actions"><button class="btn b-spin">${ICON.refresh} SPIN</button><button class="btn b-insp">${ICON.eye} INSPECT</button><button class="btn ghost b-back">${ICON.back} BACK</button></div>
     </div>`;
     document.getElementById('overlay').appendChild(wrap);
+    Thumbs.hydrate(wrap);
     this.root.classList.add('dimmed');
     wrap.querySelector('.b-spin').addEventListener('click', () => { this.game.viewmodel.spin(); Audio.trick(1); });
     wrap.querySelector('.b-insp').addEventListener('click', () => { this.game.viewmodel.inspect(); Audio.drawSound(); });
@@ -563,6 +563,7 @@ export function installStoreUI(UI) {
       this._equipKey = null;
       this.restoreEquip();
       this.game.showViewmodelInMenu = prevScreen === 'menu';
+      this.game.viewmodel.showcaseHand = false;
       if (prevScreen === 'menu') this.game.viewmodel.setShowcase(false);
     });
   };
@@ -583,7 +584,7 @@ export function installStoreUI(UI) {
       if (r.kind === 'credits') art = '<span class="coin-ico big"></span>';
       else if (r.kind === 'keys') art = '<span class="key-ico big"></span>';
       else if (r.kind === 'token') art = crateSVG(CRATES.find(c => c.id === r.crate).color, 'pt' + t);
-      else { const ii = itemInfo(r.item); art = itemSVG(ii.weapon, skinSwatchURL(ii.skin), ++uid); }
+      else { const ii = itemInfo(r.item); art = Thumbs.wrap(r.item, itemSVG(ii.weapon, skinSwatchURL(ii.skin), ++uid)); }
       const rc = r.kind === 'item' ? itemInfo(r.item).rarity.color : r.kind === 'token' ? '#38bdf8' : r.kind === 'keys' ? '#ffcc33' : '#9aa7b4';
       cards.push(`<div class="pass-card ${unlocked ? 'unlocked' : ''} ${claimed ? 'claimed' : ''} ${r.kind === 'item' ? 'big' : ''}" style="--rc:${rc}">
         <div class="pt">${t}</div><div class="pa">${art}</div><div class="pl">${esc(r.label)}</div>

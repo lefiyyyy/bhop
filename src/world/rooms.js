@@ -310,7 +310,7 @@ export class RoomCourse {
       this.ladders.push({ min: b.min, max: b.max, normal: this.dirLocal(0, -1), top: this.y + it.y1 });
     } else if (it.type === 'tip') {
       const b = this.box(-400, -40, it.z0, 400, 260, it.z1);
-      this.tips.push({ text: it.text, min: b.min, max: b.max });
+      this.tips.push({ text: it.text, touch: it.touch, min: b.min, max: b.max });
     }
     void pitEnd;
   }
@@ -525,8 +525,8 @@ export class StagePen {
     return this;
   }
 
-  tip(text) {
-    this.items.push({ type: 'tip', text, z0: this.z - 200, z1: this.z + 400 });
+  tip(text, touch = null) {
+    this.items.push({ type: 'tip', text, touch, z0: this.z - 200, z1: this.z + 400 });
     return this;
   }
 }

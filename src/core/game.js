@@ -353,7 +353,11 @@ export class Game {
     this.cameraKick = damp(this.cameraKick, 0, 10, dt);
     this.shake = Math.max(0, this.shake - dt * 3);
     const sh = this.shake * this.shake;
-    this.camera.position.set(ox + (Math.random() - 0.5) * sh * 4, oy + EYE_HEIGHT + this.cameraKick + (Math.random() - 0.5) * sh * 4, oz);
+    // Source-style step smoothing: small upward snaps on the ground glide instead of popping
+    const eyeT = oy + EYE_HEIGHT;
+    if (this.eyeY == null || !p.onGround || !playing || Math.abs(eyeT - this.eyeY) > 24) this.eyeY = eyeT;
+    else this.eyeY = damp(this.eyeY, eyeT, 22, dt);
+    this.camera.position.set(ox + (Math.random() - 0.5) * sh * 4, this.eyeY + this.cameraKick + (Math.random() - 0.5) * sh * 4, oz);
     // strafe roll: lean into air strafes for a sense of carving
     const sideIn = playing ? this.input.moveAxes().side : 0;
     const yawRate = (p.yaw - (this._rollYaw ?? p.yaw)) / Math.max(dt, 1e-3);

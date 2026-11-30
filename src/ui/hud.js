@@ -177,7 +177,9 @@ export class HUD {
     const el = this.el.tip;
     if (!tip) { el.classList.add('hidden'); return; }
     const L = (code) => this.input.label(code);
-    const html = tip.text
+    const touch = this.input.touch && this.input.touch.active;
+    const html = (touch && tip.touch ? tip.touch : tip.text)
+      .replace(/\{JUMP\}/g, '<span class="kbd">JUMP</span>')
       .replace(/\{SPACE\}/g, '<span class="kbd">SPACE</span>')
       .replace(/\{W\}/g, `<span class="kbd">${L('KeyW')}</span>`)
       .replace(/\{A\}/g, `<span class="kbd">${L('KeyA')}</span>`)

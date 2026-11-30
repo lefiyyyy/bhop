@@ -10,6 +10,7 @@ import { RARITIES, CRATES, itemInfo, WEAPONS, KNIFE_TYPES, cratePreviewItems } f
 import { skinSwatchURL } from '../view/skins.js';
 import { formatTime, formatNumber, todayKey } from '../core/rng.js';
 import { ICON, itemSVG, crateSVG } from './icons.js';
+import { Thumbs } from '../view/thumbs.js';
 import { mapThumb } from './thumbs.js';
 import { HUD } from './hud.js';
 import { TouchControls } from './touch.js';
@@ -62,7 +63,7 @@ export class UI {
   }
 
   // ------------------------------------------------------------ helpers
-  html(markup) { this.root.innerHTML = markup; return this.root; }
+  html(markup) { this.root.innerHTML = markup; Thumbs.hydrate(this.root); return this.root; }
   q(sel) { return this.root.querySelector(sel); }
   qa(sel) { return [...this.root.querySelectorAll(sel)]; }
   on(sel, ev, fn) { this.qa(sel).forEach(el => el.addEventListener(ev, fn)); }
@@ -307,6 +308,7 @@ export class UI {
     this.root.innerHTML = '';
     this.screen = 'loading';
     this.game.showViewmodelInMenu = false;
+    this.game.viewmodel.showcaseHand = false;
     this.game.viewmodel.setShowcase(false);
     document.body.classList.add('in-game');
     this.restoreEquip();
@@ -582,7 +584,7 @@ export class UI {
     const eq = Save.data.equipped[info.slot] === entry.uid;
     const sw = skinSwatchURL(info.skin);
     return `<button class="item-card ${info.rarity.id} ${opts.selected ? 'selected' : ''}" data-uid="${entry.uid || ''}" style="--rc:${info.rarity.color}">
-      <div class="thumb">${itemSVG(info.weapon, sw, ++svgId)}</div>
+      <div class="thumb">${Thumbs.wrap(entry.item, itemSVG(info.weapon, sw, ++svgId))}</div>
       <div class="rbar"></div>
       <div class="nm">${esc(info.skinName)}</div>
       <div class="wp">${esc(info.weaponName)}</div>
@@ -598,7 +600,8 @@ export class UI {
     const d = Save.data;
     const slot = this.invTab;
     // knives go on the display stand; gloves are shown on the hand
-    this.game.viewmodel.setShowcase(slot !== 'gloves');
+    this.game.viewmodel.setShowcase(true);
+    this.game.viewmodel.showcaseHand = slot === 'gloves';
     this.game.viewmodel.showNdc.set(0.5, 0.3);
     const items = d.inventory.filter(e => { const i = itemInfo(e.item); return i && i.slot === slot; })
       .sort((a, b) => itemInfo(b.item).rarityIndex - itemInfo(a.item).rarityIndex || b.t - a.t);
@@ -863,6 +866,7 @@ export class UI {
         <div class="actions"><button class="btn gold big b-claimday">${ICON.gift} CLAIM +${STREAK_REWARDS[dayIdx]}</button></div>
       </div>`;
     document.getElementById('overlay').appendChild(wrap);
+    Thumbs.hydrate(wrap);
     wrap.querySelector('.b-claimday').addEventListener('click', () => {
       Audio.ensure();
       const r = Economy.claimStreak();

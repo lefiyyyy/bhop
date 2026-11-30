@@ -213,12 +213,33 @@ export const ARCH_TUTORIAL = {
   id: 'tutorial', name: 'Training Ground', style: 'grid', tier: 0, seed: 7, tutorial: true,
   build: (c) => {
     c.start();
-    c.stage({}, s => s.tip('MOVE with {W}{A}{S}{D} and look with the MOUSE. Press {SPACE} to jump onto the blocks').line(5, { D: 175, size: 160 }));
-    c.stage({}, s => s.tip('HOLD {SPACE} to BUNNY HOP. Never stop on the ground and you keep all your speed').line(8, { D: 180, size: 150 }));
+    c.stage({}, s => s
+      .tip('MOVE with {W}{A}{S}{D}, look with the MOUSE and press {SPACE} to jump onto the blocks', 'Drag the LEFT side to move, the RIGHT side to look. Tap {JUMP} onto the blocks')
+      .line(4, { D: 175, size: 170 })
+      .tip('LAUNCH PAD! Land on the orange pad and it throws you up', 'LAUNCH PAD! Land on the orange pad and it throws you up')
+      .pad({ D: 185, size: 170, rise: 160, landD: 230, land: 220 }));
+    c.stage({}, s => s
+      .tip('HOLD {SPACE} to BUNNY HOP. Never stop on the ground and you keep all your speed', 'HOLD {JUMP} to BUNNY HOP. Never stop on the ground and you keep all your speed')
+      .line(4, { D: 182, size: 155 })
+      .stairs(3, { D: 190, size: 155, rise: 32 })
+      .drop(3, { D: 200, size: 155, fall: 32 }));
     c.turn('left');
-    c.stage({}, s => s.tip('AIR STRAFE: in the air hold {A} and move the mouse LEFT, then {D} + mouse RIGHT').wave(8, { D: 185, size: 150, amp: 130, period: 8 }));
-    c.stage({}, s => s.tip('GAIN SPEED: release {W} in the air and alternate {A}+left / {D}+right each jump').zig(8, { D: [185, 205], size: 140, amp: 70 }));
-    c.stage({}, s => s.tip('Grab the glowing CORES hidden off the path. Climb ladders by holding {W} and looking up').line(3, { D: 185, size: 150 }).secret({ side: 1, off: 200 }).ladderUp(192));
+    c.stage({}, s => s
+      .tip('AIR STRAFE: in the air hold {A} + move the mouse LEFT, then {D} + mouse RIGHT', 'AIR STEER: in the air drag the stick LEFT or RIGHT to carve through the turns')
+      .wave(7, { D: 185, size: 150, amp: 130, period: 7 }));
+    c.stage({}, s => s
+      .tip('SPEED BOOSTER! Hop onto the glowing pad and fly over the gap', 'SPEED BOOSTER! Hop onto the glowing pad and fly over the gap')
+      .line(2, { D: 185, size: 150 })
+      .boost({ D: 185, size: 160, gapD: 470, land: 230 })
+      .line(2, { D: 200, size: 150 }));
+    c.turn('right');
+    c.stage({}, s => s
+      .tip('GAIN SPEED: release {W} in the air and alternate {A}+left / {D}+right every jump', 'GAIN SPEED: steer left, then right, every jump. Grab the glowing CORE on the side!')
+      .zig(6, { D: [185, 205], size: 140, amp: 70 })
+      .secret({ side: 1, off: 200 })
+      .stairs(3, { D: 190, size: 150, rise: 30 })
+      .tip('FINAL LAUNCH! Hit the pad and fly to the finish', 'FINAL LAUNCH! Hit the pad and fly to the finish')
+      .pad({ D: 190, size: 170, rise: 150, landD: 240, land: 230 }));
     c.finish();
   },
 };

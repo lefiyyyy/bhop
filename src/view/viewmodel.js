@@ -376,6 +376,7 @@ export class ViewModel {
     this.showcase = 0;      // 0..1 blend into the menu turntable pose
     this.showcaseOn = false;
     this.showNdc = new THREE.Vector2(0.1, 0.06); // where the showcase knife sits on screen (NDC)
+    this.showcaseHand = false; // glove previews keep the hand on the display stand
     this.showPos = new THREE.Vector3(0, 0, -SHOW_Z);
     this.showQuat = new THREE.Quaternion();
     this.showEuler = new THREE.Euler();
@@ -546,7 +547,7 @@ export class ViewModel {
       this.handAnchor.position.copy(this.basePos).lerp(this.showPos, s);
       this.handAnchor.quaternion.copy(this.baseQuat).slerp(this.showQuat, s);
       this.handAnchor.scale.setScalar(0.76 - s * 0.1);
-      if (this.hand) this.hand.visible = s < 0.5;
+      if (this.hand) this.hand.visible = s < 0.5 || this.showcaseHand;
       // studio lighting while on display
       this.key.intensity = this.keyBase + (2.4 - this.keyBase) * s;
       if (this.knifeMats) this.rim.color.copy(RIM_BASE).lerp(this.knifeMats.glowColor, s * 0.85);
@@ -559,7 +560,7 @@ export class ViewModel {
       this.knife.group.position.set(p.x, -p.y, p.z);
     } else {
       this.knifeHolder.position.copy(o.kPos);
-      if (this.showcase > 0.01 && this.knife) this.knifeHolder.position.y -= (this.knife.tipY - 9) * 0.5 * this.showcase;
+      if (this.showcase > 0.01 && this.knife && !this.showcaseHand) this.knifeHolder.position.y -= (this.knife.tipY - 9) * 0.5 * this.showcase;
       this.knifeHolder.rotation.set(o.kRot.x, o.kRot.y, o.kRot.z);
       if (this.knife) this.knife.group.position.set(0, 0, 0);
     }

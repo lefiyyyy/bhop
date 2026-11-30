@@ -1361,3 +1361,20 @@ body.h700 .h4-speedo .lbl { font-size: 11px; padding: 3px 9px; }
 #touch .jump { background: linear-gradient(180deg, rgba(255,230,128,.85), rgba(255,174,10,.85)); border-color: var(--ink); color: #fff; }
 #touch .tbtn.small { background: linear-gradient(180deg, rgba(52,102,240,.85), rgba(33,71,189,.85)); color: #fff; }
 .skip-training { font-family: var(--game); font-weight: 400; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); }
+/* tutorial / HUD key caps: dark ink on white, readable on any background */
+#hud .kbd, .hud-tip .kbd { background: #fff; color: #0f1d4d; border: 2.5px solid #0f1d4d; border-bottom-width: 4px; text-shadow: none; font-family: var(--game); font-weight: 400; letter-spacing: .03em; }
+#hud .hud-tip { color: #fff; }
+
+/* 3D item thumbnails */
+.t3d { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; position: relative; }
+.t3d img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 8px 10px rgba(0,0,30,.35)); animation: t3dIn .35s ease both; pointer-events: none; }
+@keyframes t3dIn { from { opacity: 0; transform: scale(.92); } }
+.hero-art .t3d img, .h4-deal .art .t3d img { animation: t3dIn .35s ease both, float 3s ease-in-out .35s infinite; }
+.hero-art .t3d { width: min(560px, 92%); }
+.shop-art .t3d, .item-card .thumb .t3d { width: 94%; height: 94%; }
+.item-card .thumb .t3d img { filter: drop-shadow(0 5px 6px rgba(0,0,30,.3)); }
+.preview-panel { background: var(--pnl); border: 3px solid var(--ink); border-radius: 22px; box-shadow: var(--pnl-bevel), 0 6px 0 var(--ink), 0 18px 34px rgba(0,0,30,.45); color: #fff; }
+.preview-panel .rar { filter: brightness(1.25); font-family: var(--game); font-weight: 400; letter-spacing: .08em; text-shadow: var(--ol-s); font-size: 14px; }
+.preview-panel h2 { font-family: var(--game); font-weight: 400; color: #fff; text-shadow: var(--ol); font-size: 36px; }
+.preview-panel .wp { color: #d7e3ff; font-family: var(--game); font-weight: 400; letter-spacing: .08em; text-shadow: var(--ol-s); }
+.preview-panel .btn { font-family: var(--game); font-weight: 400; border: 3px solid var(--ink); box-shadow: inset 0 2px 0 rgba(255,255,255,.45), 0 4px 0 var(--ink); }
