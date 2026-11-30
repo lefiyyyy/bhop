@@ -109,7 +109,8 @@ function runMap(def, maxSeconds = 300) {
     for (const b of d.boosters) {
       if (o[0] > b.min[0] - 16 && o[0] < b.max[0] + 16 && o[2] > b.min[2] - 16 && o[2] < b.max[2] + 16 && o[1] >= b.min[1] - 2 && o[1] < b.max[1]) {
         const along = p.velocity[0] * b.dir[0] + p.velocity[2] * b.dir[2];
-        if (along < b.power - 5) { p.velocity[0] += b.dir[0] * (b.power - along); p.velocity[2] += b.dir[2] * (b.power - along); boostHold = 90; p.yaw = Math.atan2(-b.dir[0], -b.dir[2]); }
+        if (along < b.power - 5) { p.velocity[0] += b.dir[0] * (b.power - along); p.velocity[2] += b.dir[2] * (b.power - along); p.velocity[1] = Math.max(p.velocity[1], MOVE.jumpImpulse * MOVE.boostLift); p.onGround = false; boostHold = 90; p.yaw = Math.atan2(-b.dir[0], -b.dir[2]);
+          const kb = d.path.findIndex(pt => Math.abs(pt[0] - b.pos[0]) < 1 && Math.abs(pt[2] - b.pos[2]) < 1); if (kb >= target - 1) target = kb + 1; }
       }
     }
     for (const pd of d.pads) {

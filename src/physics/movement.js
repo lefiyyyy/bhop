@@ -14,6 +14,7 @@ export const MOVE = {
   stopSpeed: 100,
   maxSpeed: 290,
   jumpImpulse: 318,
+  boostLift: 1.15, // speed boosters also launch you in an arc (x jump impulse)
   maxVelocity: 3500,
   stepSize: 18,
   minWalkNormal: 0.7,

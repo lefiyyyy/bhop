@@ -636,7 +636,7 @@ export class StagePen {
   boost({ power = 650, D = 190, size = 144, land = 208, gapD = 400, x = 0 } = {}) {
     // the launch speed is derived from the gap so the hop lands on the target block
     const g = this.c.def.gravity || 1;
-    power = Math.round(gapD * DIST / (2 * MOVE.jumpImpulse / (MOVE.gravity * g)) * 1.02);
+    power = Math.round(gapD * DIST / (2 * MOVE.jumpImpulse * MOVE.boostLift / (MOVE.gravity * g)) * 1.02);
     // chained boosters: coming off a boost landing you are fast, so the next pad sits further out
     const chained = this.items.length && this.items[this.items.length - 1] === this.boostLand;
     this.place(x, chained ? Math.max(D, this.boostGap * 0.95) : D, size, { booster: power, mat: 'special' });

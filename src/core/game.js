@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { Movement, Player, EYE_HEIGHT, HULL_MINS, HULL_MAXS } from '../physics/movement.js';
+import { Movement, Player, EYE_HEIGHT, HULL_MINS, HULL_MAXS, MOVE } from '../physics/movement.js';
 import { Level } from '../world/level.js';
 import { Sky } from '../world/sky.js';
 import { THEMES } from '../world/themes.js';
@@ -781,6 +781,9 @@ export class Game {
         if (along < b.power - 5) {
           p.velocity[0] += b.dir[0] * (b.power - along);
           p.velocity[2] += b.dir[2] * (b.power - along);
+          // launch in an arc even if the player did not jump
+          p.velocity[1] = Math.max(p.velocity[1], MOVE.jumpImpulse * MOVE.boostLift);
+          p.onGround = false;
           Audio.boost();
           this.effects.fountain(b.pos[0], b.pos[1], b.pos[2], '#00ffd0', 16);
           this.fovBoost += 8;
