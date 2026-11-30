@@ -20,7 +20,8 @@ function runMap(def, maxSeconds = 300) {
   for (const b of d.blocks) {
     const br = brushForBlock(b, { kind: b.kind });
     br.center = [(b.min[0] + b.max[0]) / 2, b.max[1], (b.min[2] + b.max[2]) / 2];
-    br.isPlatform = !!b.platform;
+    br.isPlatform = !!(b.platform || b.landing);
+    br.landing = !!b.landing;
     w.add(br);
     if (b.kind === 'fragile') fragile.push({ br, t: -1 });
   }
@@ -42,6 +43,8 @@ function runMap(def, maxSeconds = 300) {
   let boostHold = 0;
   let maxSpeed = 0;
   for (let tick = 0; tick < maxSeconds * 100; tick++) {
+    // riding a surf ramp: its entry point is reached, aim for what comes after it
+    if (p.surfing && d.path[target] && d.path[target].ramp != null && Math.hypot(d.path[target][0] - p.origin[0], d.path[target][2] - p.origin[2]) < 450) target++;
     const tgt = d.path[Math.min(target, d.path.length - 1)];
     const dx = tgt[0] - p.origin[0], dz = tgt[2] - p.origin[2];
     const dist = Math.hypot(dx, dz);
@@ -49,7 +52,17 @@ function runMap(def, maxSeconds = 300) {
     const sp = p.horizontalSpeed();
     maxSpeed = Math.max(maxSpeed, sp);
     let forward = 0, side = 0;
-    if (boostHold > 0) { boostHold--; forward = 1; }
+    const surfing = p.surfing && p.surfNormal && !p.onGround;
+    if (surfing) {
+      // look along the ridge and hold strafe into the face
+      const n = p.surfNormal;
+      let rx = -n[2], rz = n[0];
+      if (rx * p.velocity[0] + rz * p.velocity[2] < 0) { rx = -rx; rz = -rz; }
+      p.yaw = yawOf(rx, rz);
+      const into = -(n[0] * Math.cos(p.yaw) + n[2] * -Math.sin(p.yaw));
+      // same lean as the game's surf assist: only while sliding down the face
+      side = (into > 0 ? 1 : -1) * Math.max(0, Math.min(1, (-0.13 * sp - p.velocity[1]) / 40));
+    } else if (boostHold > 0) { boostHold--; forward = 1; }
     else if (p.onGround || sp < 60) {
       p.yaw = want; forward = 1;
     } else {
@@ -71,7 +84,7 @@ function runMap(def, maxSeconds = 300) {
         side = diff > 0 ? -1 : 1; p.yaw = velYaw;
       } else if (reqSp > sp + 8) {
         side = flip; flip = -flip; p.yaw = velYaw; // gain speed
-      } else if (reqSp < sp * 0.85) {
+      } else if (reqSp < sp * 0.85 && tgt.ramp == null) {
         p.yaw = velYaw; forward = -0.1; // light air brake
       }
     }
@@ -82,7 +95,7 @@ function runMap(def, maxSeconds = 300) {
     }
     if (ladder) { forward = 1; side = 0; p.pitch = 0.5; p.yaw = want; }
     // like a human: on big platforms, stop hopping for a moment to bleed excess speed
-    let jump = !ladder;
+    let jump = !ladder && !surfing;
     if (p.onGround && p.groundBrush && p.groundBrush.isPlatform) {
       const nt = d.path[Math.min(target, d.path.length - 1)];
       const air = airTime(MOVE.jumpImpulse, p.gravityScale);
@@ -90,6 +103,9 @@ function runMap(def, maxSeconds = 300) {
       const dist = Math.hypot(nt[0] - p.origin[0], nt[2] - p.origin[2]);
       if (sp > need * 1.15 && sp > 300) { jump = false; forward = 0; }
       else if (dist > Math.max(sp, MOVE.maxSpeed) * air * 0.9 + 30) { jump = false; } // run up to the edge first
+      // ...but never run off it: hop at the lip
+      const gb = p.groundBrush, ax = p.origin[0] + p.velocity[0] * 0.08, az = p.origin[2] + p.velocity[2] * 0.08;
+      if (!jump && gb.landing && (ax < gb.min[0] || ax > gb.max[0] || az < gb.min[2] || az > gb.max[2])) { jump = true; forward = 1; }
     }
     mv.tick(p, { forward, side, jump, autoHop: true, ladder }, DT);
     if (process.env.TRACE && tick < +process.env.TRACE && tick >= +(process.env.FROM||0) && tick % (+process.env.EVERY||5) === 0) console.log(tick, p.velocity.map(Math.round).join('/'), p.origin.map(Math.round).join(','), 'v', Math.round(sp), 'g', p.onGround, 'tgt', target, tgt.map(Math.round).join(','), 'f', forward, 's', side, 'yaw', p.yaw.toFixed(2));

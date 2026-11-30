@@ -38,6 +38,7 @@ export class RoomCourse {
     this.cores = [];
     this.boosters = [];
     this.pads = [];
+    this.ramps = [];
     this.tips = [];
     this.path = [];
     this.checkpoints = [];
@@ -239,7 +240,7 @@ export class RoomCourse {
 
   platform(lx0, lz0, lx1, lz1, top, mat = 'floor') {
     const b = this.box(lx0, top - (top - (-PIT)), lz0, lx1, top, lz1);
-    b.min[1] = this.y - PIT; b.max[1] = this.y + top;
+    b.min[1] = this.y + (this.pitBottom ?? Math.min(0, top) - PIT); b.max[1] = this.y + top;
     const blk = { min: b.min, max: b.max, kind: 'solid', mat, platform: true };
     this.blocks.push(blk);
     return blk;
@@ -298,6 +299,21 @@ export class RoomCourse {
       else stage.stairs(3, { D: 200, size: 132, rise: 30, amp: 50 });
     }
     const L = stage.z + (stage.tail ? Math.max(120, stage.tail - 70) : 0) + X;
+    // lowest walkable level: surf sections dive below the entry floor, so the
+    // pit, liquid, walls and kill plane follow them down
+    let lo = Math.min(0, stage.y);
+    for (const it of stage.items) if (it.type === 'block' && !it.noPath) lo = Math.min(lo, it.y);
+    this.pitBottom = lo - PIT;
+    for (const it of stage.items) {
+      if (it.type !== 'ramp') continue;
+      if (!this.out) {
+        // enclosed rooms: the ramp faces run all the way down into the pit
+        const yb = this.pitBottom;
+        it.w0 = it.w0 * (it.y0 - yb) / (it.y0 - it.b0); it.b0 = yb;
+        it.w1 = it.w1 * (it.y1 - yb) / (it.y1 - it.b1); it.b1 = yb;
+      }
+      stage.maxX = Math.max(stage.maxX, Math.abs(it.xr) + Math.max(it.w0, it.w1));
+    }
     const width = Math.max(W, stage.maxX * 2 + 160);
     const exitTop = stage.y;
     // checkpoint (entry platform)
@@ -307,7 +323,10 @@ export class RoomCourse {
       const sp = this.w(0, 1, E * 0.35);
       const idx = this.checkpoints.length;
       this.checkpoints.push({ index: idx, min: [entry.min[0], entry.max[1], entry.min[2]], max: [entry.max[0], entry.max[1] + 220, entry.max[2]], spawn: sp, yaw: this.yaw(), section: idx });
-      this.killBelow.push(this.y - LIQ + 4);
+      this.killBelow.push(this.y + lo - LIQ + 4);
+    } else if (this.killBelow.length) {
+      const k = this.killBelow.length - 1;
+      this.killBelow[k] = Math.min(this.killBelow[k], this.y + lo - LIQ + 4);
     }
     this.arrows.push({ pos: this.w(0, 0.6, E * 0.6), dir: this.dirLocal(0, 1), size: 110 });
     // slashable crystal targets beside the checkpoint
@@ -318,8 +337,8 @@ export class RoomCourse {
     if (!this.out) {
       this.signs.push({ pos: this.w(-width / 2 + 2, 230, E * 0.5), normal: this.dirLocal(1, 0), text: String(this.stageNo), size: 260, big: true });
       // pit
-      this.solids.push({ ...this.box(-width / 2, -PIT - 24, E, width / 2, -PIT, L - X), mat: 'pitfloor' });
-      const lq = this.box(-width / 2, -LIQ, E, width / 2, -LIQ, L - X);
+      this.solids.push({ ...this.box(-width / 2, lo - PIT - 24, E, width / 2, lo - PIT, L - X), mat: 'pitfloor' });
+      const lq = this.box(-width / 2, lo - LIQ, E, width / 2, lo - LIQ, L - X);
       this.liquids.push({ min: lq.min, max: lq.max, type: liquid || this.def.liquid || 'water' });
     }
     // hazard edge strips along the platform lips
@@ -331,7 +350,8 @@ export class RoomCourse {
     const exit = this.platform(-width / 2, L - X, width / 2, L, exitTop, 'floor');
     this.pathPoint(exit);
     if (stage.coinsOnExit) this.coins.push(this.w(0, exitTop + 50, L - X / 2));
-    this.walls(width, L, { exit: opts.exit || 'front', roof, H: Math.max(H, exitTop + 400), doorY: exitTop });
+    this.walls(width, L, { exit: opts.exit || 'front', roof, H: Math.max(H, exitTop + 400, stage.top + 260), doorY: exitTop, bottom: lo - PIT });
+    this.pitBottom = null;
     this.lastExitSign = { pos: this.w(0, exitTop + DOOR_H + 70, L - 2), normal: this.dirLocal(0, -1), text: `STAGE ${this.stageNo + 1}`, size: 300 };
     this.signs.push(this.lastExitSign);
     this.y += exitTop;
@@ -358,25 +378,27 @@ export class RoomCourse {
       const cap = this.box(it.x - s2x, it.y - CAP, it.z - s2z, it.x + s2x, it.y, it.z + s2z);
       const kind = it.kind || 'solid';
       const blk = { min: cap.min, max: cap.max, kind, mat: it.mat || (kind === 'fragile' ? 'fragile' : kind === 'ice' ? 'ice' : 'block'), cap: true };
+      if (it.landing) blk.landing = true; // surf landing slab: run along it, then hop on
       const o = this.out;
       const shaped = o && (o.shape === 'hex' || o.shape === 'round') && Math.abs(it.sx - it.sz) < 1 && !it.booster && !it.pad && kind !== 'fragile';
       if (shaped) blk.shape = o.shape;
       this.blocks.push(blk);
       if (!it.noPath) this.pathPoint(blk);
       if (kind !== 'fragile' && !it.noStem) {
+        const pb = Math.min(this.pitBottom ?? -PIT, it.y - CAP - 8); // stems always hang below the cap
         if (!o) {
           const inset = Math.min(10, s2x * 0.25, s2z * 0.25);
-          this.solids.push({ ...this.box(it.x - s2x + inset, -PIT, it.z - s2z + inset, it.x + s2x - inset, it.y - CAP, it.z + s2z - inset), mat: 'stem' });
+          this.solids.push({ ...this.box(it.x - s2x + inset, pb, it.z - s2z + inset, it.x + s2x - inset, it.y - CAP, it.z + s2z - inset), mat: 'stem' });
         } else if (o.stem === 'full') {
-          if (shaped) blk.stemTo = this.y - PIT;
+          if (shaped) blk.stemTo = this.y + pb;
           else {
             const inset = Math.min(10, s2x * 0.25, s2z * 0.25);
-            this.solids.push({ ...this.box(it.x - s2x + inset, -PIT, it.z - s2z + inset, it.x + s2x - inset, it.y - CAP, it.z + s2z - inset), mat: 'stem', stem: true });
+            this.solids.push({ ...this.box(it.x - s2x + inset, pb, it.z - s2z + inset, it.x + s2x - inset, it.y - CAP, it.z + s2z - inset), mat: 'stem', stem: true });
           }
         } else if (o.stem === 'post') {
           for (const sd of [-1, 1]) {
             const px = it.x + sd * s2x * 0.6;
-            this.solids.push({ ...this.box(px - 8, -PIT, it.z - 8, px + 8, it.y - CAP, it.z + 8), mat: 'stem', stem: true });
+            this.solids.push({ ...this.box(px - 8, pb, it.z - 8, px + 8, it.y - CAP, it.z + 8), mat: 'stem', stem: true });
           }
         }
       }
@@ -397,7 +419,22 @@ export class RoomCourse {
         this.pads.push({ min: b2.min, max: b2.max, power: it.pad, pos: c });
       }
     } else if (it.type === 'wallblock') {
-      this.solids.push({ ...this.box(it.x0, it.y0, it.z0, it.x1, it.y1, it.z1), mat: it.mat || 'pillar' });
+      const y0 = it.y0 === -PIT && this.pitBottom != null ? this.pitBottom : it.y0;
+      this.solids.push({ ...this.box(it.x0, y0, it.z0, it.x1, it.y1, it.z1), mat: it.mat || 'pillar' });
+    } else if (it.type === 'ramp') {
+      // surf ramp: triangular prism, ridge along the room axis
+      const pts = {
+        L0: this.w(it.xr - it.w0, it.b0, it.z0), R0: this.w(it.xr + it.w0, it.b0, it.z0), T0: this.w(it.xr, it.y0, it.z0),
+        L1: this.w(it.xr - it.w1, it.b1, it.z1), R1: this.w(it.xr + it.w1, it.b1, it.z1), T1: this.w(it.xr, it.y1, it.z1),
+      };
+      this.ramps.push({ pts, dir: this.dirLocal(0, 1) });
+      if (it.entry) {
+        const pt = this.w(it.entry[0], it.entry[1], it.entry[2]);
+        pt.ramp = this.ramps.length - 1;
+        this.path.push(pt);
+      }
+    } else if (it.type === 'coin') {
+      this.coins.push(this.w(it.pos[0], it.pos[1], it.pos[2]));
     } else if (it.type === 'ladder') {
       const b = this.box(it.x - it.w / 2, it.y0, it.z - 8, it.x + it.w / 2, it.y1, it.z + 8);
       this.ladders.push({ min: b.min, max: b.max, normal: this.dirLocal(0, -1), top: this.y + it.y1 });
@@ -456,7 +493,7 @@ export class RoomCourse {
     return {
       arch: true,
       blocks: this.blocks, solids: this.solids, decor: this.decor, liquids: this.liquids, lamps: this.lamps, props: this.props, outdoor: !!this.out,
-      signs: this.signs, arrows: this.arrows, ladders: this.ladders, ramps: [],
+      signs: this.signs, arrows: this.arrows, ladders: this.ladders, ramps: this.ramps,
       checkpoints: this.checkpoints, coins: this.coins, cores: this.cores, targets: this.targets, boosters: this.boosters, pads: this.pads,
       tips: this.tips, path: this.path, zones: this.zones, spawn: this.spawn,
       failY: bmin[1] - 200, killBelow: this.killBelow, bounds: { min: bmin, max: bmax }, length: len,
@@ -483,6 +520,22 @@ RoomCourse.prototype.finishOutdoor = function () {
       }
     } else if (b.platform && baseY != null) b.min[1] = baseY;
     if (b.stemTo != null) b.stemTo = baseY != null ? baseY : b.stemTo;
+  }
+  // surf ramps: run the faces down to the ground / sea when it is close enough
+  if (baseY != null) {
+    for (const r of this.ramps) {
+      // both ends or neither: the faces must stay planar
+      const ks = ['0', '1'].map(e => (r.pts['T' + e][1] - baseY) / (r.pts['T' + e][1] - r.pts['L' + e][1]));
+      if (Math.min(...ks) <= 1 || Math.max(...ks) >= 2.4) continue;
+      for (const e of ['0', '1']) {
+        const T = r.pts['T' + e];
+        for (const sd of ['L', 'R']) {
+          const P = r.pts[sd + e];
+          const k = (T[1] - baseY) / (T[1] - P[1]);
+          r.pts[sd + e] = [T[0] + (P[0] - T[0]) * k, baseY, T[2] + (P[2] - T[2]) * k];
+        }
+      }
+    }
   }
   // keep scenery off the route (and out of later stages)
   const P = this.path;
@@ -538,6 +591,8 @@ export class StagePen {
     this.tail = 200;
     this.count = 0;
     this.first = true;
+    this.top = 0;       // highest point authored (room height)
+    this.lastSz = 120;  // depth of the last block (surf entry distance)
   }
 
   // place a block whose centre is D away from the previous one
@@ -566,6 +621,8 @@ export class StagePen {
     this.maxX = Math.max(this.maxX, Math.abs(x) + sx / 2);
     this.x = x;
     this.tail = D;
+    this.lastSz = sz;
+    this.top = Math.max(this.top, this.y);
     return it;
   }
 
@@ -666,7 +723,7 @@ export class StagePen {
 
   column({ size = 96, height = 420, x = 0, dz = 0 } = {}) {
     const z = this.z + dz;
-    this.items.push({ type: 'wallblock', x0: x - size / 2, y0: -176, z0: z - size / 2, x1: x + size / 2, y1: height, z1: z + size / 2, mat: 'pillar' });
+    this.items.push({ type: 'wallblock', x0: x - size / 2, y0: -PIT, z0: z - size / 2, x1: x + size / 2, y1: height, z1: z + size / 2, mat: 'pillar' });
     this.maxX = Math.max(this.maxX, Math.abs(x) + size / 2);
     return this;
   }
@@ -675,11 +732,66 @@ export class StagePen {
   ladderUp(height = 256, { D = 170, ledge = 176 } = {}) {
     this.place(0, D, ledge, { sx: 224, sz: ledge, coin: null });
     const faceZ = this.z + ledge / 2;
-    this.items.push({ type: 'wallblock', x0: -224, y0: -176, z0: faceZ, x1: 224, y1: this.y + height, z1: faceZ + 96, mat: 'pillar' });
+    // the tower top is a proper ledge: room to land after climbing and hop on
+    const deck = 220;
+    this.items.push({ type: 'wallblock', x0: -224, y0: -PIT, z0: faceZ, x1: 224, y1: this.y + height, z1: faceZ + deck, mat: 'pillar' });
     this.items.push({ type: 'ladder', x: 0, w: 88, y0: this.y, y1: this.y + height, z: faceZ - 8 });
     this.y += height;
-    this.z = faceZ + 96;
+    this.z = faceZ + deck - 70;
+    this.lastSz = 140;
     this.tail = 0;
+    return this;
+  }
+
+  // SURF: wedge ramps over the pit. Land on a side face, hold strafe INTO the
+  // ramp (phones lean in automatically) and ride it down; fly off the end onto
+  // the next ramp or the landing block. `faces` picks the side of each ramp you
+  // ride (+1: ridge on your right).
+  surf(n = 1, { D = 210, L = [1150, 1300], hb = 256, h = 400, slope = 0.12, drop = 130, gap = 110, faces = null, land = 300, landD = null, landDrop = 180, vIn = 330 } = {}) {
+    const K = 112;                    // rider line, measured from the ridge
+    const faceDy = K * h / hb;        // the face on that line sits this far below the ridge
+    const lat = this.x;
+    let face = faces ? faces[0] : (this.c.stageNo % 2 ? 1 : -1);
+    let z0 = this.z + this.lastSz / 2 + Math.max(50, D * DIST - 170);
+    let top = this.y - 70 + faceDy;   // drop ~70 onto the face from the block you jump off
+    let z1 = z0, y1 = top;
+    for (let i = 0; i < n; i++) {
+      const len = this.ramp(L, i, n);
+      z1 = z0 + len;
+      y1 = top - len * slope;
+      const xr = lat + face * K;
+      this.items.push({ type: 'ramp', xr, z0, z1, y0: top, y1, b0: top - h, b1: y1 - h, w0: hb, w1: hb, entry: [lat, top - faceDy, z0 + 170] });
+      this.maxX = Math.max(this.maxX, Math.abs(xr) + hb);
+      this.top = Math.max(this.top, top);
+      for (let c = 1; c <= 2; c++) {
+        const zc = z0 + (len * c) / 3;
+        this.items.push({ type: 'coin', pos: [lat, top - (zc - z0) * slope - faceDy + 50, zc] });
+      }
+      if (i < n - 1) {
+        face = faces ? faces[i + 1] : -face;
+        z0 = z1 + gap;
+        top = y1 - drop;
+      }
+    }
+    // landing: big block below the end of the last ramp, where a rider who
+    // followed the ridge down comes to land (speed from the height lost)
+    const exitY = y1 - faceDy;
+    this.y = Math.round(exitY - landDrop);
+    const g = MOVE.gravity * (this.c.def.gravity || 1), gf = g * MOVE.fallGravity;
+    // riding a face keeps your speed; each drop onto the next ramp adds ~70.
+    // The landing slab spans where slow and fast riders come down.
+    const vEx = vIn + 20 + 70 * (n - 1);
+    const dist = (v) => v * (-slope * v + Math.sqrt((slope * v) ** 2 + 2 * gf * landDrop)) / gf;
+    const near = dist(vEx - 130) - 70, far = dist(vEx + 120) + 70;
+    const sz = Math.round(far - near);
+    const lz = z1 + (landD ?? Math.round((near + far) / 2));
+    this.items.push({ type: 'block', x: lat, y: this.y, z: lz, sx: land, sz, mat: 'special', landing: true });
+    this.maxX = Math.max(this.maxX, Math.abs(lat) + land / 2);
+    this.x = lat;
+    this.z = z1 + (landD ?? Math.round(dist(vEx))) + 60; // next hops measure from just past the usual touchdown
+    this.tail = 240;
+    this.lastSz = 180;
+    this.afterRail = false;
     return this;
   }
 

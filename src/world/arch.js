@@ -1,7 +1,7 @@
 // Renders + collides the architectural (enclosed) bhop maps built by rooms.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { boxBrush, brushForBlock, brushPolygons, cross, dot3 } from '../physics/collision.js';
+import { boxBrush, brushForBlock, brushPolygons, cross, dot3, rampBrushFromPoints } from '../physics/collision.js';
 import { buildProps } from './props.js';
 import * as T from './textures.js';
 import { STYLES } from './themes.js';
@@ -150,6 +150,8 @@ export function archMaterials(styleId) {
     finish: surface(styleId, 'floor', st.floor),
     stem: surface(styleId, 'stem', st.stem),
     ceiling: surface(styleId, 'ceiling', st.ceiling),
+    ramp: surface(styleId, 'ramp', st.ramp || st.pillar),
+    rampEdge: glow(st.trim, 1.25),
     beam: surface(styleId, 'beam', st.beam),
     pitfloor: surface(styleId, 'pitfloor', st.pitfloor),
     block: blockMats(styleId, 'block', st.block),
@@ -218,12 +220,26 @@ export function buildArchPart(level, part, mats) {
   for (const d of part.decor || []) {
     bucket(d.mat in mats ? d.mat : 'trim').addBox(d.min, d.max);
   }
+  // surf ramps: collidable prisms, faces in the ramp material, a glowing ridge line
+  for (const r of part.ramps || []) {
+    const brush = rampBrushFromPoints(r.pts, { kind: 'solid', material: 'ramp' });
+    level.world.add(brush);
+    out.brushes.push(brush);
+    for (const p of brushPolygons(brush)) bucket('ramp').addPoly(p.verts, p.normal);
+    const a = r.pts.T0, b = r.pts.T1;
+    const dx = b[0] - a[0], dz = b[2] - a[2], len = Math.hypot(dx, dz) || 1;
+    const nx = -dz / len * 5, nz = dx / len * 5;
+    const e = bucket('rampEdge');
+    const q = [[a[0] - nx, a[1] + 1.5, a[2] - nz], [a[0] + nx, a[1] + 1.5, a[2] + nz], [b[0] + nx, b[1] + 1.5, b[2] + nz], [b[0] - nx, b[1] + 1.5, b[2] - nz]];
+    e.addPoly(q, [0, 1, 0]);
+    e.addPoly(q.slice().reverse(), [0, 1, 0]); // either winding: visible from above whatever the room heading
+  }
   for (const [k, bk] of buckets) {
     const geo = bk.geometry();
     if (!geo) continue;
     const mat = mats[k] && mats[k].isMaterial ? mats[k] : mats.wall;
     const mesh = new THREE.Mesh(geo, mat);
-    const glowy = k === 'trim' || k === 'lamp' || k === 'panel';
+    const glowy = k === 'trim' || k === 'lamp' || k === 'panel' || k === 'rampEdge';
     mesh.castShadow = !glowy && k !== 'ceiling';
     mesh.receiveShadow = !glowy;
     mesh.matrixAutoUpdate = false;

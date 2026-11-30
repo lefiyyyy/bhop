@@ -69,15 +69,16 @@ Ha valamelyik nincs a listában, ezek közül válassz helyette: `3D`, `Obby`, `
 ### Description * (no HTML)
 
 ```
-AIRSTRAFE is a fast first-person bunny hop parkour game. Chain perfect hops, air strafe through tight turns and build speed across 24 handcrafted courses in 8 colorful worlds: cherry blossom islands, tropical lagoons, frozen peaks, desert canyons, jungle ruins, toy towns and volcanoes.
+AIRSTRAFE is a fast first-person bunny hop parkour game. Chain perfect hops, air strafe through tight turns and build speed across 32 handcrafted courses: open-sky worlds with cherry blossom islands, tropical lagoons, frozen peaks, desert canyons, jungle ruins, toy towns and volcanoes, plus classic enclosed bhop maps like a castle keep, an old mine, a dojo, an ice cavern and a test facility.
 
-Start with the short training course, then take on launch pads, boosters, ladders, rails and falling blocks while you chase three stars and gold times on every map. Every map is open from the start, and Play takes you to the next course in order. Prefer to slide? Ride the four surf maps. Want more? Try the Daily Run or see how far you get in Endless mode.
+Start with the short training course, then take on surf ramps, launch pads, boosters, ladders, rails and falling blocks while you chase three stars and gold times on every map. Every map is open from the start, and Play takes you to the next course in order. Prefer to slide? Ride the four surf maps. Want more? Try the Daily Run or see how far you get in Endless mode.
 
 Earn chips as you play, open crates and collect 10 knife types, including a karambit, a butterfly knife, a flip knife and a kukri, with dozens of knife skins and glove designs. Every knife has its own tricks and inspect animation. The shop rotates every 4 hours with new deals.
 
 Features:
-- 24 bunny hop courses in 8 worlds, plus 4 surf maps
-- Classic bhop movement: bunny hopping, air strafing and surfing
+- 32 bunny hop courses with surf sections, plus 4 pure surf maps
+- Classic enclosed bhop maps and open-sky worlds
+- Classic bhop movement: bunny hopping, air strafing and surf ramps you can fly off
 - Daily Run and Endless modes
 - 10 knife types, dozens of knife skins and gloves, 4 crates
 - A shop with deals that rotate every 4 hours

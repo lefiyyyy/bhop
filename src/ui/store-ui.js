@@ -147,7 +147,7 @@ export function installStoreUI(UI) {
     const list = this.menuMaps();
     const map = findMap(mapId) || MAPS[0];
     const isSurf = !!map.surf;
-    const worldName = (THEMES[map.style ? STYLES[map.style].base : map.theme] || {}).name || '';
+    const worldName = (map.style && STYLES[map.style].name) || (THEMES[map.style ? STYLES[map.style].base : map.theme] || {}).name || '';
     const tier = isSurf ? { name: 'SURF', color: '#2f7bff', id: 'S' } : TIERS[map.tier - 1];
     const rec = d.maps[map.id] || {};
     const medal = Math.min(3, rec.medal || 0);

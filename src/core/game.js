@@ -542,9 +542,24 @@ export class Game {
     let { forward, side } = inp.moveAxes();
     const dYaw = p.yaw - this.lastYaw;
     this.lastYaw = p.yaw;
+    // surf assist: on a ramp face, lean into it. Phones always; keyboards only
+    // while no strafe key is held (holding the key toward the ramp is the real
+    // technique, the assist just keeps beginners from sliding off).
+    const surfing = !p.onGround && p.surfing && p.surfNormal && p.surfNormal[1] < 0.7 && !this.findLadder();
+    if (surfing && (inp.touch.active || side === 0)) {
+      const n = p.surfNormal, nl = Math.hypot(n[0], n[2]) || 1;
+      const wx = -n[0] / nl, wz = -n[2] / nl; // horizontal direction into the face
+      const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
+      // push only while sinking faster than the ridge descends: the rider holds
+      // a steady line (and picks up speed) instead of creeping up to the ridge
+      const hs = Math.hypot(p.velocity[0], p.velocity[2]);
+      const k = clamp((-0.13 * hs - p.velocity[1]) / 40, 0, 1);
+      forward = (wx * -sy + wz * -cy) * k;
+      side = (wx * cy + wz * -sy) * k;
+    }
     // touch air-steer: in the air the flight curves toward where you look (or
     // push the stick), keeping speed and gaining a little like a good strafe.
-    if (inp.touch.active && s.autoStrafeTouch && !p.onGround && !this.findLadder()) {
+    if (inp.touch.active && s.autoStrafeTouch && !p.onGround && !surfing && !this.findLadder()) {
       const hs = Math.hypot(p.velocity[0], p.velocity[2]);
       if (hs > 120) {
         const mx = inp.touch.moveX, my = inp.touch.moveY;
@@ -572,7 +587,7 @@ export class Game {
         if (Math.abs(turn) > 1e-4) { run.turnTicks++; run.syncTicks++; }
       }
     }
-    const cmd = { forward, side, jump: inp.jumpHeld(), autoHop: s.autoHop, ladder: this.findLadder() };
+    const cmd = { forward, side, jump: inp.jumpHeld() && !surfing, autoHop: s.autoHop, ladder: this.findLadder() };
     const preSpeed = p.horizontalSpeed();
     this.movement.tick(p, cmd, DT);
     const speed = p.horizontalSpeed();

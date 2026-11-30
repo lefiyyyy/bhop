@@ -5,12 +5,12 @@ import { mulberry32, hashString } from '../core/rng.js';
 const cache = new Map();
 
 function shade(hex, k) {
-  const n = parseInt(hex.slice(1), 16);
+  const n = parseInt(String(hex || '#888888').slice(1), 16);
   const r = Math.min(255, Math.max(0, ((n >> 16) & 255) * k)), g = Math.min(255, Math.max(0, ((n >> 8) & 255) * k)), b = Math.min(255, Math.max(0, (n & 255) * k));
   return `rgb(${r | 0},${g | 0},${b | 0})`;
 }
 
-const WALL_TONE = { facility: '#9aa1a8', temple: '#c79a62', neon: '#1c1f33', castle: '#7a5246', glacier: '#9fc6e6', lab: '#b9c8b6', grid: '#8a939c', station: '#a9b2bd' };
+const WALL_TONE = { keep: '#b08a6a', mine: '#8a6440', dojo: '#efe6d6', icecave: '#bfe2f4', aqueduct: '#a9b49a', facility: '#9aa1a8', temple: '#c79a62', neon: '#1c1f33', castle: '#7a5246', glacier: '#9fc6e6', lab: '#b9c8b6', grid: '#8a939c', station: '#a9b2bd' };
 const LIQ = { water: '#1d6f9a', lava: '#ff5a1a', void: '#5a2aff', toxic: '#6aff2a' };
 
 // One-point-perspective corridor painting for the enclosed bhop maps.
@@ -85,8 +85,10 @@ function archThumb(id, styleId) {
 export function mapThumb(id, themeId, surf = false, styleId = null) {
   const key = id + themeId + (styleId || '');
   if (cache.has(key)) return cache.get(key);
-  if (styleId) { const url = archThumb(id, styleId); cache.set(key, url); return url; }
-  const th = THEMES[themeId];
+  // enclosed rooms get the corridor painting; open-sky worlds their world's sky
+  if (styleId && STYLES[styleId] && !STYLES[styleId].outdoor) { const url = archThumb(id, styleId); cache.set(key, url); return url; }
+  if (styleId && STYLES[styleId]) themeId = STYLES[styleId].base;
+  const th = THEMES[themeId] || THEMES.proto;
   const W = 400, H = 180;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;

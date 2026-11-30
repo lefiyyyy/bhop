@@ -236,7 +236,8 @@ export const THEME_ORDER = ['proto', 'dunes', 'neon', 'glacier', 'temple', 'toxi
 // spec: { photo, tint, rough, metal, scale } or { proc: 'dev', base, line }
 export const STYLES = {
   facility: {
-    base: 'proto', liquid: 'water', roof: false,
+    name: 'Facility', base: 'proto', liquid: 'water', roof: false,
+    ramp: { photo: 'concrete', tint: '#eef1f4', rough: 0.8, scale: 1 },
     wall: { photo: 'concrete', tint: '#d7dbe0', rough: 0.92, scale: 1 },
     pillar: { photo: 'metal2', tint: '#c9d0d8', rough: 0.6, metal: 0.6, scale: 2 },
     floor: { photo: 'tiles', tint: '#e8e4dc', rough: 0.55, scale: 2 },
@@ -248,7 +249,8 @@ export const STYLES = {
     trim: '#ffb347', lamp: '#ffe6b8', cornice: '#5d6670',
   },
   temple: {
-    base: 'dunes', liquid: 'lava', roof: false,
+    name: 'Sun Temple', base: 'dunes', liquid: 'lava', roof: false,
+    ramp: { photo: 'sandtiles', tint: '#ffe2b4', rough: 0.85, scale: 1.5 },
     wall: { photo: 'sandbricks', tint: '#f0d6a8', rough: 0.95, scale: 1.5 },
     pillar: { photo: 'sandtiles', tint: '#e9c58a', rough: 0.9, scale: 1 },
     floor: { photo: 'sandtiles', tint: '#ffe0b0', rough: 0.85, scale: 1.5 },
@@ -273,6 +275,7 @@ export const STYLES = {
   },
   castle: {
     base: 'inferno', liquid: 'lava', roof: false,
+    ramp: { photo: 'paving', tint: '#d8ccbc', rough: 0.9, scale: 1.5 },
     wall: { photo: 'bricks', tint: '#b88a78', rough: 0.95, scale: 1.5 },
     pillar: { photo: 'paving', tint: '#9a8f86', rough: 0.95, scale: 1 },
     floor: { photo: 'paving', tint: '#c2b6a8', rough: 0.95, scale: 1.5 },
@@ -285,6 +288,7 @@ export const STYLES = {
   },
   glacier: {
     base: 'glacier', liquid: 'water', roof: false,
+    ramp: { photo: 'ice', tint: '#cfe8ff', rough: 0.25, scale: 1 },
     wall: { photo: 'ice', tint: '#cfe8ff', rough: 0.25, metal: 0.1, scale: 1 },
     pillar: { photo: 'snow', tint: '#ffffff', rough: 0.8, scale: 1 },
     floor: { photo: 'snow', tint: '#f4f9ff', rough: 0.85, scale: 1.5 },
@@ -308,7 +312,8 @@ export const STYLES = {
     trim: '#7dff3a', lamp: '#eaffd8', cornice: '#7a857c',
   },
   grid: {
-    base: 'proto', liquid: 'water', roof: false,
+    name: 'Classic', base: 'proto', liquid: 'water', roof: false,
+    ramp: { proc: 'dev', base: '#5d9be8', line: '#e6f2ff', label: 'SURF' },
     wall: { proc: 'dev', base: '#9aa3ad', line: '#eef3f8', label: '64' },
     pillar: { proc: 'dev', base: '#7d8690', line: '#dfe6ee', label: '32' },
     floor: { proc: 'dev', base: '#c7ccd2', line: '#ffffff', label: '128' },
@@ -331,8 +336,76 @@ export const STYLES = {
     block: { color: '#cfd8e4', edge: '#24476a', glow: '#4cc9ff' }, special: { color: '#ffb84c', edge: '#4a2c06' }, fragile: { color: '#ff6a5a', edge: '#4a120a' },
     trim: '#4cc9ff', lamp: '#d8f2ff', cornice: '#8a96a4',
   },
+
+  // ---- enclosed classic bhop rooms (walls, liquid pits, stage doors), bright skies
+  keep: {
+    name: 'Castle', base: 'w_ruins', liquid: 'lava', roof: false,
+    ramp: { photo: 'paving', tint: '#efe4d4', rough: 0.85, scale: 1.5 },
+    wall: { photo: 'bricks', tint: '#d6c4b2', rough: 0.95, scale: 1.5 },
+    pillar: { photo: 'paving', tint: '#bdb1a4', rough: 0.95, scale: 1 },
+    floor: { photo: 'paving', tint: '#dcd0c0', rough: 0.9, scale: 1.5 },
+    stem: { photo: 'rock', tint: '#8f8076', rough: 1, scale: 2 },
+    ceiling: { photo: 'wood', tint: '#a8805e', rough: 0.85, scale: 2 },
+    beam: { photo: 'wood', tint: '#6e4c32', rough: 0.85, scale: 2 },
+    pitfloor: { photo: 'rock', tint: '#3a2a22', rough: 1, scale: 1 },
+    block: { color: '#e2a24e', edge: '#4a2a10' }, special: { color: '#3a9cff', edge: '#0b2246' }, fragile: { color: '#d9483a', edge: '#3a0b06' },
+    trim: '#ffb347', lamp: '#ffd08a', cornice: '#8a7a6a',
+  },
+  mine: {
+    name: 'Mine Shaft', base: 'w_canyon', liquid: 'water', roof: false,
+    ramp: { photo: 'planks', tint: '#e2b07c', rough: 0.8, scale: 1 },
+    wall: { photo: 'planks', tint: '#b8875a', rough: 0.85, scale: 1 },
+    pillar: { photo: 'wood', tint: '#7a5232', rough: 0.85, scale: 1 },
+    floor: { photo: 'rock', tint: '#b8a38c', rough: 0.95, scale: 1.5 },
+    stem: { photo: 'wood', tint: '#6a4a30', rough: 0.85, scale: 1 },
+    ceiling: { photo: 'planks', tint: '#a0764e', rough: 0.85, scale: 1 },
+    beam: { photo: 'wood', tint: '#5a3c26', rough: 0.85, scale: 1 },
+    pitfloor: { photo: 'rock', tint: '#3e342c', rough: 1, scale: 1 },
+    block: { color: '#d8b07a', edge: '#3a2410' }, special: { color: '#ffcf3a', edge: '#4a3600' }, fragile: { color: '#d9483a', edge: '#3a0b06' },
+    trim: '#ffb040', lamp: '#ffd890', cornice: '#5a3e28',
+  },
+  dojo: {
+    name: 'Dojo', base: 'w_sakura', liquid: 'water', roof: false,
+    ramp: { photo: 'planks', tint: '#f2d6ae', rough: 0.75, scale: 1 },
+    wall: { photo: 'plaster', tint: '#f6efe2', rough: 0.8, scale: 1 },
+    pillar: { photo: 'wood', tint: '#8a5634', rough: 0.8, scale: 1 },
+    floor: { photo: 'planks', tint: '#e8c79c', rough: 0.75, scale: 1 },
+    stem: { photo: 'wood', tint: '#5a3420', rough: 0.85, scale: 1 },
+    ceiling: { photo: 'planks', tint: '#d9b48a', rough: 0.8, scale: 1 },
+    beam: { photo: 'wood', tint: '#5a3420', rough: 0.85, scale: 1 },
+    pitfloor: { photo: 'rock', tint: '#4a5a6a', rough: 1, scale: 1 },
+    block: { color: '#f4e8d6', edge: '#9a2a2a' }, special: { color: '#ff5fa8', edge: '#4a0b2a' }, fragile: { color: '#d9483a', edge: '#3a0b06' },
+    trim: '#ff6a8a', lamp: '#ffe6d0', cornice: '#6a3a24',
+  },
+  icecave: {
+    name: 'Ice Cave', base: 'w_frost', liquid: 'water', roof: false,
+    ramp: { photo: 'ice', tint: '#bfe6ff', rough: 0.2, scale: 1 },
+    wall: { photo: 'ice', tint: '#d6f0ff', rough: 0.25, metal: 0.1, scale: 1 },
+    pillar: { photo: 'snow', tint: '#ffffff', rough: 0.8, scale: 1 },
+    floor: { photo: 'snow', tint: '#f6fbff', rough: 0.85, scale: 1.5 },
+    stem: { photo: 'ice', tint: '#a9d4ff', rough: 0.3, scale: 2 },
+    ceiling: { photo: 'ice', tint: '#e2f4ff', rough: 0.3, scale: 1 },
+    beam: { photo: 'snow', tint: '#ffffff', rough: 0.8, scale: 1 },
+    pitfloor: { photo: 'rock', tint: '#33475a', rough: 1, scale: 1 },
+    block: { color: '#eaf6ff', edge: '#3d7fb8' }, special: { color: '#ff8a3d', edge: '#4a1a06' }, fragile: { color: '#ff7a6a', edge: '#5a1a12' },
+    trim: '#7fd3ff', lamp: '#eaf8ff', cornice: '#a8c4d8',
+  },
+  aqueduct: {
+    name: 'Aqueduct', base: 'w_jungle', liquid: 'water', roof: false,
+    ramp: { photo: 'marble', tint: '#ece6d6', rough: 0.45, scale: 1.5 },
+    wall: { photo: 'bricks', tint: '#c2cbb2', rough: 0.95, scale: 1.5 },
+    pillar: { photo: 'marble', tint: '#dcd6c4', rough: 0.5, scale: 1 },
+    floor: { photo: 'paving', tint: '#d2d8c2', rough: 0.85, scale: 1.5 },
+    stem: { photo: 'bricks', tint: '#9aa688', rough: 0.95, scale: 1 },
+    ceiling: { photo: 'marble', tint: '#e8e4d6', rough: 0.5, scale: 1.5 },
+    beam: { photo: 'marble', tint: '#cfc8b4', rough: 0.5, scale: 1 },
+    pitfloor: { photo: 'moss', tint: '#ffffff', rough: 1, scale: 1 },
+    block: { color: '#86c95e', edge: '#1f4a12' }, special: { color: '#3a9cff', edge: '#0b2246' }, fragile: { color: '#d9483a', edge: '#3a0b06' },
+    trim: '#9fe06a', lamp: '#fff1c4', cornice: '#8a947a',
+  },
   ruins: {
     base: 'w_ruins', liquid: 'none', roof: false,
+    ramp: { photo: 'marble', tint: '#f6f2ea', rough: 0.4, scale: 1.5 },
     wall: { photo: 'marble', tint: '#e9e2d4', rough: 0.5, scale: 1 }, pillar: { photo: 'marble', tint: '#e9e2d4', rough: 0.5, scale: 1 }, floor: { photo: 'marble', tint: '#f3efe6', rough: 0.45, scale: 1.5 }, stem: { photo: 'marble', tint: '#e9e2d4', rough: 0.5, scale: 1 },
     ceiling: { photo: 'marble', tint: '#f3efe6', rough: 0.45, scale: 1.5 }, beam: { photo: 'marble', tint: '#e9e2d4', rough: 0.5, scale: 1 }, pitfloor: { photo: 'grass', tint: '#ffffff', rough: 1, scale: 8 },
     block: { photo: 'marble', tint: '#f7f3ea', rough: 0.4 }, special: { color: '#2f8fff', edge: '#0b2246' }, fragile: { color: '#e5674a', edge: '#3a1006' },
@@ -341,6 +414,7 @@ export const STYLES = {
   },
   sakura: {
     base: 'w_sakura', liquid: 'none', roof: false,
+    ramp: { photo: 'paving', tint: '#f9dceb', rough: 0.7, scale: 1.5 },
     wall: { photo: 'rock', tint: '#b9a8b8', rough: 0.9, scale: 1 }, pillar: { photo: 'rock', tint: '#b9a8b8', rough: 0.9, scale: 1 }, floor: { photo: 'paving', tint: '#efe6f2', rough: 0.7, scale: 1.5 }, stem: { photo: 'rock', tint: '#b9a8b8', rough: 0.9, scale: 1 },
     ceiling: { photo: 'paving', tint: '#efe6f2', rough: 0.7, scale: 1.5 }, beam: { photo: 'rock', tint: '#b9a8b8', rough: 0.9, scale: 1 }, pitfloor: { photo: 'grass', tint: '#ffffff', rough: 1, scale: 6 },
     block: { photo: 'paving', tint: '#f1e8f4', rough: 0.7 }, special: { color: '#ff5fa8', edge: '#4a0b2a' }, fragile: { color: '#e5674a', edge: '#3a1006' },
@@ -349,6 +423,7 @@ export const STYLES = {
   },
   tropic: {
     base: 'w_tropic', liquid: 'water', roof: false,
+    ramp: { photo: 'planks', tint: '#e8b880', rough: 0.75, scale: 1 },
     wall: { photo: 'wood', tint: '#8a6440', rough: 0.85, scale: 1 }, pillar: { photo: 'wood', tint: '#8a6440', rough: 0.85, scale: 1 }, floor: { photo: 'planks', tint: '#d6a36a', rough: 0.8, scale: 1 }, stem: { photo: 'wood', tint: '#8a6440', rough: 0.85, scale: 1 },
     ceiling: { photo: 'planks', tint: '#d6a36a', rough: 0.8, scale: 1 }, beam: { photo: 'wood', tint: '#8a6440', rough: 0.85, scale: 1 }, pitfloor: { photo: 'sand', tint: '#ffffff', rough: 1, scale: 6 },
     block: { photo: 'planks', tint: '#dcae78', rough: 0.75 }, special: { color: '#2fd0c0', edge: '#063a35' }, fragile: { color: '#e5674a', edge: '#3a1006' },
@@ -357,6 +432,7 @@ export const STYLES = {
   },
   canyon: {
     base: 'w_canyon', liquid: 'none', roof: false,
+    ramp: { photo: 'sandtiles', tint: '#f4c896', rough: 0.85, scale: 1.5 },
     wall: { photo: 'sandbricks', tint: '#d98a58', rough: 0.95, scale: 1 }, pillar: { photo: 'sandbricks', tint: '#d98a58', rough: 0.95, scale: 1 }, floor: { photo: 'sandtiles', tint: '#efbd8c', rough: 0.85, scale: 1.5 }, stem: { photo: 'sandbricks', tint: '#d98a58', rough: 0.95, scale: 1 },
     ceiling: { photo: 'sandtiles', tint: '#efbd8c', rough: 0.85, scale: 1.5 }, beam: { photo: 'sandbricks', tint: '#d98a58', rough: 0.95, scale: 1 }, pitfloor: { photo: 'sand', tint: '#f2c89a', rough: 1, scale: 8 },
     block: { photo: 'sandbricks', tint: '#eaa06a', rough: 0.9 }, special: { color: '#2f8fff', edge: '#0b2246' }, fragile: { color: '#e5674a', edge: '#3a1006' },
@@ -365,6 +441,7 @@ export const STYLES = {
   },
   frost: {
     base: 'w_frost', liquid: 'none', roof: false,
+    ramp: { photo: 'ice', tint: '#d4f0ff', rough: 0.2, scale: 1 },
     wall: { photo: 'ice', tint: '#cfeeff', rough: 0.2, scale: 1 }, pillar: { photo: 'ice', tint: '#cfeeff', rough: 0.2, scale: 1 }, floor: { photo: 'snow', tint: '#ffffff', rough: 0.8, scale: 1.5 }, stem: { photo: 'ice', tint: '#cfeeff', rough: 0.2, scale: 1 },
     ceiling: { photo: 'snow', tint: '#ffffff', rough: 0.8, scale: 1.5 }, beam: { photo: 'ice', tint: '#cfeeff', rough: 0.2, scale: 1 }, pitfloor: { photo: 'snow', tint: '#ffffff', rough: 1, scale: 6 },
     block: { photo: 'ice', tint: '#e3f6ff', rough: 0.15 }, special: { color: '#ff8a3d', edge: '#4a1a06' }, fragile: { color: '#e5674a', edge: '#3a1006' },
@@ -373,6 +450,7 @@ export const STYLES = {
   },
   toys: {
     base: 'w_toys', liquid: 'none', roof: false,
+    ramp: { photo: 'tiles', tint: '#8fd6ff', rough: 0.45, scale: 2 },
     wall: { photo: 'plaster', tint: '#ffe08a', rough: 0.7, scale: 1 }, pillar: { photo: 'plaster', tint: '#ffe08a', rough: 0.7, scale: 1 }, floor: { photo: 'tiles', tint: '#ffffff', rough: 0.5, scale: 2 }, stem: { photo: 'plaster', tint: '#ffe08a', rough: 0.7, scale: 1 },
     ceiling: { photo: 'tiles', tint: '#ffffff', rough: 0.5, scale: 2 }, beam: { photo: 'plaster', tint: '#ffe08a', rough: 0.7, scale: 1 }, pitfloor: { photo: 'grass', tint: '#c8ff9a', rough: 1, scale: 8 },
     block: { color: '#ff5b3d', edge: '#7a1a0a' }, special: { color: '#3dbbff', edge: '#0b3a5a' }, fragile: { color: '#e5674a', edge: '#3a1006' },
@@ -381,6 +459,7 @@ export const STYLES = {
   },
   volcano: {
     base: 'w_volcano', liquid: 'lava', roof: false,
+    ramp: { photo: 'rock', tint: '#8a6a60', rough: 0.9, scale: 1.5 },
     wall: { photo: 'rock', tint: '#3e3433', rough: 1, scale: 1 }, pillar: { photo: 'rock', tint: '#3e3433', rough: 1, scale: 1 }, floor: { photo: 'rock', tint: '#6a5652', rough: 0.95, scale: 1.5 }, stem: { photo: 'rock', tint: '#3e3433', rough: 1, scale: 1 },
     ceiling: { photo: 'rock', tint: '#6a5652', rough: 0.95, scale: 1.5 }, beam: { photo: 'rock', tint: '#3e3433', rough: 1, scale: 1 }, pitfloor: { photo: 'rock', tint: '#2a2222', rough: 1, scale: 6 },
     block: { photo: 'rock', tint: '#4f4442', rough: 0.9 }, special: { color: '#ffb02e', edge: '#4a2a00' }, fragile: { color: '#e5674a', edge: '#3a1006' },
@@ -389,6 +468,7 @@ export const STYLES = {
   },
   jungle: {
     base: 'w_jungle', liquid: 'none', roof: false,
+    ramp: { photo: 'marble', tint: '#e8e4d2', rough: 0.45, scale: 1.5 },
     wall: { photo: 'bricks', tint: '#9fae8a', rough: 0.95, scale: 1 }, pillar: { photo: 'bricks', tint: '#9fae8a', rough: 0.95, scale: 1 }, floor: { photo: 'moss', tint: '#ffffff', rough: 0.9, scale: 1.5 }, stem: { photo: 'bricks', tint: '#9fae8a', rough: 0.95, scale: 1 },
     ceiling: { photo: 'moss', tint: '#ffffff', rough: 0.9, scale: 1.5 }, beam: { photo: 'bricks', tint: '#9fae8a', rough: 0.95, scale: 1 }, pitfloor: { photo: 'moss', tint: '#ffffff', rough: 1, scale: 6 },
     block: { photo: 'bricks', tint: '#b7c49e', rough: 0.85 }, special: { color: '#ffcf3a', edge: '#4a3600' }, fragile: { color: '#e5674a', edge: '#3a1006' },
